@@ -17,6 +17,13 @@ interface CapaAlmacenesProps {
 /** Los almacenes son bastante más grandes que los vehículos para distinguirlos de un vistazo (C18). */
 const LADO_CENTRAL = 40;
 const LADO_INTERMEDIO = 34;
+/** Separación entre el ícono y el centro del trazo del anillo de semáforo, y su grosor. */
+const SEPARACION_ANILLO = 3.5;
+const GROSOR_ANILLO = 4;
+/** Avance de un carácter de la fuente monoespaciada a 10 px y margen lateral de la pastilla de stock. */
+const ANCHO_CARACTER_PASTILLA = 6.2;
+const MARGEN_PASTILLA = 7;
+const ALTO_PASTILLA = 16;
 
 /**
  * Almacenes sobre el mapa (STD 2.6.3): el central en azul oscuro y los
@@ -96,17 +103,17 @@ const MarcadorAlmacen = ({
           strokeWidth={2}
         />
       )}
-      {/* Semáforo + vacío del stock: anillo grueso alrededor del almacén, visible de lejos. */}
+      {/* Semáforo + vacío del stock: anillo pegado al almacén, visible de lejos. */}
       {!esCentral && (
         <rect
-          x={cx - lado / 2 - 6}
-          y={cy - lado / 2 - 6}
-          width={lado + 12}
-          height={lado + 12}
-          rx={10}
+          x={cx - lado / 2 - SEPARACION_ANILLO}
+          y={cy - lado / 2 - SEPARACION_ANILLO}
+          width={lado + SEPARACION_ANILLO * 2}
+          height={lado + SEPARACION_ANILLO * 2}
+          rx={8}
           fill="none"
           stroke={semaforo.colorCss}
-          strokeWidth={5}
+          strokeWidth={GROSOR_ANILLO}
           strokeDasharray={semaforo.color === "VACIO" ? "6 4" : undefined}
         />
       )}
@@ -141,12 +148,12 @@ const MarcadorAlmacen = ({
           Central · ∞
         </text>
       ) : (
-        <g className="mapa__pastilla-almacen">
-          <rect x={cx - 33} y={cy + lado / 2 + 9} width={66} height={16} rx={8} fill={semaforo.colorCss} />
-          <text x={cx} y={cy + lado / 2 + 20.5}>
-            {almacen.stockActual} u · {Math.round(semaforo.porcentajeDisponible * 100)}%
-          </text>
-        </g>
+        <PastillaStock
+          texto={`${almacen.stockActual} u · ${Math.round(semaforo.porcentajeDisponible * 100)}%`}
+          cx={cx}
+          y={cy + lado / 2 + SEPARACION_ANILLO + GROSOR_ANILLO / 2 + 4}
+          color={semaforo.colorCss}
+        />
       )}
       <title>
         {`${almacen.codigo} (${almacen.posX}, ${almacen.posY})\n` +
@@ -155,6 +162,23 @@ const MarcadorAlmacen = ({
             : `${almacen.stockActual} / ${almacen.stockMaximo} u disponibles · semáforo ${ETIQUETA_NIVEL[semaforo.color].toLowerCase()}`) +
           "\nClic para ver su detalle en el panel"}
       </title>
+    </g>
+  );
+};
+
+/**
+ * Stock disponible sobre una pastilla del color del semáforo. El ancho sale
+ * del largo del texto, así cifras de cuatro dígitos o el 100 % no se salen
+ * del rectángulo, y el texto queda centrado en ambos ejes.
+ */
+const PastillaStock = ({ texto, cx, y, color }: { texto: string; cx: number; y: number; color: string }) => {
+  const ancho = texto.length * ANCHO_CARACTER_PASTILLA + MARGEN_PASTILLA * 2;
+  return (
+    <g className="mapa__pastilla-almacen">
+      <rect x={cx - ancho / 2} y={y} width={ancho} height={ALTO_PASTILLA} rx={ALTO_PASTILLA / 2} fill={color} />
+      <text x={cx} y={y + ALTO_PASTILLA / 2} dominantBaseline="central">
+        {texto}
+      </text>
     </g>
   );
 };

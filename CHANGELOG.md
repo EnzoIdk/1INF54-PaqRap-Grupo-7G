@@ -4,6 +4,36 @@ Registro de las versiones entregadas del proyecto PaqRap, conforme a la sección
 
 ## [Unreleased]
 
+### Added (prueba en vivo «Operaciones día a día»)
+- **Operación día a día compartida en el servidor.** Todos los empleados ven y alimentan el
+  mismo plan: cada pedido se guarda con la hora del servidor, se replanifica en segundos y el
+  mapa de tiempo real se actualiza en todos los navegadores (consulta cada 3 s con versión).
+  Las unidades ya en ruta conservan su recorrido; si llega un pedido con plazo más corto y una
+  unidad en ruta llega antes que cualquier unidad libre, **cambia de destino** con la carga que
+  lleva y sus pedidos menos urgentes se reprograman (alerta «cambió de destino» en el mapa).
+  Lo que ningún auto alcanza a entregar a tiempo lo toman las motos y bicicletas libres,
+  dividiendo el pedido a su capacidad (`R-0017/2.1`, `.2`, …), en vez de esperar al regreso de
+  los autos. Prueba: `OperacionDiaADiaIT`.
+- **Pantalla «Registro de pedidos»** (`/registro`), independiente del mapa: formulario,
+  ingreso rápido `x,y,cliente,cantidad,plazo` + Enter, carga desde archivo, registro de
+  bloqueos con el formato del cliente, lista de pedidos de todos los empleados con su unidad y
+  entrega estimada, y limpieza de la tabla (ADMIN).
+
+- **Cambio de parámetros durante la operación.** Al guardar (o restablecer) los parámetros en
+  Configuración, la operación en tiempo real se replanifica de inmediato con las nuevas
+  velocidades, capacidades y flota. Si cambia la capacidad de la unidad más grande, las partes
+  que aún no salieron se vuelven a dividir (con autos de 30, un pedido de 90 pasa de 4 a 3
+  partes); lo que ya va en camino no se toca. Una unidad retirada de la flota termina su viaje en
+  curso y no recibe viajes nuevos.
+
+### Fixed
+- Operación en tiempo real: una ruta terminada hace más de un día ya no se olvida mientras su
+  pedido tenga partes por entregar (antes la parte ya entregada podía volver a programarse).
+
+### Changed
+- Almacenes en el mapa: el anillo del semáforo va más pegado al ícono y la pastilla de stock
+  ajusta su ancho al texto, de modo que «1000 u · 100%» ya no se sale del rectángulo.
+
 ### Changed (indicaciones de Software en Vivo)
 - La solución entregada y desplegada ya no trae la data histórica/proyectada ni los bloqueos:
   los 60 archivos de ventas y los 36 de bloqueos pasan a `datos-cliente/` (solo para

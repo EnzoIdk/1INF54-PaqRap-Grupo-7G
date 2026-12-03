@@ -1,0 +1,252 @@
+/* Registro de pedidos de la operacion dia a dia (pantalla independiente del mapa). */
+
+.registro {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.registro__cuerpo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 350px) minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  overflow: auto;
+}
+
+.registro__columna-formularios,
+.registro__columna-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.registro__columna-formularios .tarjeta__cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Campos comunes de los tres formularios. */
+.registro__formulario label,
+.registro__bloqueo label {
+  display: grid;
+  gap: 5px;
+  color: var(--color-texto-secundario);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.registro__formulario input,
+.registro__formulario select,
+.registro__bloqueo input,
+.registro__rapido input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  outline: none;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-size: 13px;
+}
+
+.registro__formulario input:focus,
+.registro__formulario select:focus,
+.registro__bloqueo input:focus,
+.registro__rapido input:focus {
+  border-color: var(--color-azul-accion);
+  box-shadow: var(--anillo-foco);
+}
+
+.registro__formulario {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.registro__plazo {
+  grid-column: span 2;
+}
+
+.registro__formulario > button {
+  grid-column: 1 / -1;
+  height: 36px;
+  justify-content: center;
+}
+
+.registro__rapido {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-texto-tenue);
+}
+
+.registro__rapido input {
+  font-family: var(--fuente-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
+.registro__archivo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.registro__archivo input[type="file"] {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--color-texto-secundario);
+}
+
+.registro__bloqueo {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.registro__bloqueo > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.registro__bloqueo-linea input {
+  font-family: var(--fuente-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
+.registro__aviso {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radio);
+  background: var(--color-rojo-suave);
+  color: var(--color-texto-error);
+  font-size: 12px;
+}
+
+.registro__confirmacion {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radio);
+  background: var(--color-verde-suave);
+  color: var(--color-texto-exito);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.registro__confirmacion svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.registro__confirmacion--bloque ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: var(--color-texto-secundario);
+}
+
+.tarjeta code {
+  font-family: var(--fuente-mono, ui-monospace, monospace);
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--color-gris-suave);
+}
+
+/* Lista de pedidos: ocupa el alto disponible y desplaza su propia tabla. */
+.registro__lista {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 320px;
+  overflow: hidden;
+}
+
+.registro__lista > .tarjeta__cuerpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Tabla compacta: las diez columnas caben sin desplazamiento horizontal desde unos 1366 px; más angosta, se desplaza. */
+.registro__lista .tabla thead th,
+.registro__lista .tabla tbody td {
+  padding: 0 7px;
+}
+
+.registro__lista .tabla thead th:first-child,
+.registro__lista .tabla tbody td:first-child {
+  padding-left: 14px;
+}
+
+.registro__por {
+  display: inline-block;
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.registro__tarde {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-texto-error);
+  font-weight: 600;
+}
+
+.registro__cambios {
+  margin: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 12px;
+}
+
+.registro__cambios li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.registro__cambios svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-semaforo-ambar);
+}
+
+@media (max-width: 1400px) {
+  .registro__cuerpo {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+}
+
+/* En una sola columna cada fila toma el alto de su contenido; si no, la lista se monta sobre los formularios. */
+@media (max-width: 1100px) {
+  .registro__cuerpo {
+    grid-template-columns: 1fr;
+    grid-auto-rows: max-content;
+  }
+
+  .registro__lista {
+    min-height: 420px;
+  }
+}

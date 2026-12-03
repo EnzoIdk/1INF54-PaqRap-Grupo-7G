@@ -9,6 +9,7 @@ import pe.edu.pucp.paqrap.config.ParametrosAlmacen;
 import pe.edu.pucp.paqrap.config.ParametrosFlota;
 import pe.edu.pucp.paqrap.config.ParametrosOperacion;
 import pe.edu.pucp.paqrap.config.ParametrosPlanificador;
+import pe.edu.pucp.paqrap.experimentacion.OperacionDiaADia;
 
 /**
  * Cambio "en caliente" de los parametros de la flota y de los almacenes:
@@ -18,6 +19,10 @@ import pe.edu.pucp.paqrap.config.ParametrosPlanificador;
  * <p>Vive bajo {@code /api/admin}, de modo que {@code SeguridadConfig} solo
  * lo permite al rol ADMIN (RF-56). Un usuario normal solo puede leer los
  * valores vigentes en {@code GET /api/experimentacion/parametros}.</p>
+ *
+ * <p>Un cambio replanifica de inmediato la operacion dia a dia compartida,
+ * que corre todo el tiempo; las simulaciones lo toman en su siguiente
+ * ejecucion.</p>
  */
 @RestController
 @RequestMapping("/api/admin/parametros")
@@ -25,22 +30,27 @@ public class AdministracionParametrosController {
 
     private final ParametrosOperacion parametrosOperacion;
     private final ParametrosPlanificador parametrosPlanificador;
+    private final OperacionDiaADia operacionDiaADia;
 
     public AdministracionParametrosController(ParametrosOperacion parametrosOperacion,
-                                              ParametrosPlanificador parametrosPlanificador) {
+                                              ParametrosPlanificador parametrosPlanificador,
+                                              OperacionDiaADia operacionDiaADia) {
         this.parametrosOperacion = parametrosOperacion;
         this.parametrosPlanificador = parametrosPlanificador;
+        this.operacionDiaADia = operacionDiaADia;
     }
 
     @PutMapping
     public ExperimentacionController.ParametrosVigentes actualizar(@RequestBody ActualizarParametrosRequest request) {
         parametrosOperacion.actualizar(request.flota(), request.almacen());
+        operacionDiaADia.notificarCambioDeParametros();
         return vigentes();
     }
 
     @PostMapping("/restablecer")
     public ExperimentacionController.ParametrosVigentes restablecer() {
         parametrosOperacion.restablecer();
+        operacionDiaADia.notificarCambioDeParametros();
         return vigentes();
     }
 

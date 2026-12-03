@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { AveriaSolicitada, EjecucionDto, EscenarioDto } from "../types/Experimentacion";
 import type { EstadoPedidoEnMapa } from "./usePosicionesFlota";
+import type { CambioDestinoDto } from "../types/Operacion";
 import { MINUTOS_POR_HORA } from "../utils/constants";
 import { minutoFinDeAveria } from "../utils/averias";
 import {
@@ -32,7 +33,12 @@ interface EntradaAlertas {
   minutoActual: number;
   umbralAmbarPorcentaje: number;
   umbralRojoPorcentaje: number;
+  /** Operación día a día: unidades que cambiaron de destino por un pedido más prioritario. */
+  cambiosDestino?: CambioDestinoDto[];
 }
+
+/** Un cambio de destino se avisa durante media hora. */
+const MINUTOS_AVISO_CAMBIO_DESTINO = 30;
 
 /**
  * Deriva las alertas de la operacion del estado de la simulacion en el
@@ -47,6 +53,7 @@ export function useAlertasOperacion({
   minutoActual,
   umbralAmbarPorcentaje,
   umbralRojoPorcentaje,
+  cambiosDestino,
 }: EntradaAlertas): AlertaOperacion[] {
   return useMemo(() => {
     if (!escenario || !ejecucion) {
@@ -69,6 +76,23 @@ export function useAlertasOperacion({
         detalle: formatearMotivoColapso(motivoColapso) || "El sistema y la flota no fueron capaces de asegurar la entrega de pedidos dentro del plazo comprometido.",
       });
     }
+
+    // --- Replanificación por prioridad: la unidad deja su destino por uno más urgente ---
+    (cambiosDestino ?? [])
+      .filter((cambio) => minutoActual >= cambio.minuto - 1 && minutoActual - cambio.minuto <= MINUTOS_AVISO_CAMBIO_DESTINO)
+      .slice(0, 6)
+      .forEach((cambio) => {
+        alertas.push({
+          id: `cambio-destino-${cambio.codigoUnidad}-${cambio.minuto}`,
+          gravedad: "ambar",
+          titulo: `${cambio.codigoUnidad} cambió de destino`,
+          detalle:
+            `En (${cambio.posX}, ${cambio.posY}) a las ${formatearTiempoSimulado(cambio.minuto)} pasa a atender ` +
+            `${cambio.pedidosNuevos.join(", ")} (más prioritario)` +
+            (cambio.pedidosRetirados.length > 0 ? `; deja ${cambio.pedidosRetirados.join(", ")} para otra unidad.` : "."),
+          codigoUnidad: cambio.codigoUnidad,
+        });
+      });
 
     // --- Averias: qué le pasó a la unidad y qué se hizo con sus pedidos (RF-05, RF-22) ---
     averias
@@ -223,7 +247,7 @@ export function useAlertasOperacion({
     });
 
     return alertas.sort((a, b) => ORDEN_GRAVEDAD[a.gravedad] - ORDEN_GRAVEDAD[b.gravedad]);
-  }, [escenario, ejecucion, pedidos, averias, minutoActual, umbralAmbarPorcentaje, umbralRojoPorcentaje]);
+  }, [escenario, ejecucion, pedidos, averias, minutoActual, umbralAmbarPorcentaje, umbralRojoPorcentaje, cambiosDestino]);
 }
 
 /**

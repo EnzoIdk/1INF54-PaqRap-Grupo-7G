@@ -10,6 +10,7 @@ import ConfiguracionPage from "./pages/ConfiguracionPage";
 import LoginPage from "./pages/LoginPage";
 import ConfigurarAdminPage from "./pages/ConfigurarAdminPage";
 import UsuariosPage from "./pages/UsuariosPage";
+import RegistroPedidosPage from "./pages/RegistroPedidosPage";
 import { useOperacionDiaADia } from "./hooks/useOperacionDiaADia";
 import { useSimulacionStore } from "./store/simulacionStore";
 import "./App.css";
@@ -58,6 +59,7 @@ const AplicacionAutenticada = ({ esAdmin }: { esAdmin: boolean }) => {
       <main className="aplicacion__contenido">
         <Routes>
           <Route path="/tiempo-real" element={<OperacionTiempoRealPage />} />
+          <Route path="/registro" element={<RegistroPedidosPage />} />
           <Route path="/" element={<CentroControlPage />} />
           <Route path="/pedidos" element={<GestionPedidosPage />} />
           <Route path="/simulacion" element={<ConsolaSimulacionPage />} />

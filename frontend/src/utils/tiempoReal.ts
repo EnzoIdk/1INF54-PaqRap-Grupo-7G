@@ -26,7 +26,35 @@ const FORMATO_LIMA = new Intl.DateTimeFormat("es-PE", {
   hourCycle: "h23",
 });
 
-export function ahoraEnLima(fecha: Date = new Date()): InstanteOperacion {
+/**
+ * La operación usa la hora del servidor, no la del navegador: cada respuesta
+ * de la operación día a día trae la hora del servidor y el instante que
+ * corresponde al minuto 0 de la operación (inicio del mes en Lima).
+ */
+let desfaseServidorMs = 0;
+let inicioOperacionEpochMs: number | null = null;
+
+export function sincronizarConServidor(ahoraServidorEpochMs: number, inicioMesEpochMs?: number): void {
+  desfaseServidorMs = ahoraServidorEpochMs - Date.now();
+  if (inicioMesEpochMs !== undefined) {
+    inicioOperacionEpochMs = inicioMesEpochMs;
+  }
+}
+
+/** Hora actual del servidor (la del navegador corregida). */
+export function ahoraServidor(): Date {
+  return new Date(Date.now() + desfaseServidorMs);
+}
+
+/** Minuto de la operación día a día en este instante, con la hora del servidor. */
+export function minutoOperacionActual(): number {
+  if (inicioOperacionEpochMs === null) {
+    return minutoDelMes(ahoraEnLima());
+  }
+  return (Date.now() + desfaseServidorMs - inicioOperacionEpochMs) / 60_000;
+}
+
+export function ahoraEnLima(fecha: Date = ahoraServidor()): InstanteOperacion {
   const partes = Object.fromEntries(
     FORMATO_LIMA.formatToParts(fecha).map((parte) => [parte.type, parte.value]),
   );

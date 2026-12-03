@@ -951,7 +951,7 @@ public class ServicioExperimentacion {
                 resumen.getDetalleRechazos().stream().limit(MAXIMO_RECHAZOS_REPORTADOS).toList());
     }
 
-    private ExperimentacionResponse.AlmacenDto aAlmacenDto(Almacen almacen) {
+    ExperimentacionResponse.AlmacenDto aAlmacenDto(Almacen almacen) {
         return new ExperimentacionResponse.AlmacenDto(
                 almacen.getCodigo(),
                 almacen.getTipoAlmacen().name(),
@@ -961,7 +961,7 @@ public class ServicioExperimentacion {
                 parametrosAlmacen().stockMaximo());
     }
 
-    private ExperimentacionResponse.BloqueoDto aBloqueoDto(Bloqueo bloqueo) {
+    ExperimentacionResponse.BloqueoDto aBloqueoDto(Bloqueo bloqueo) {
         List<int[]> nodos = bloqueo.getNodos().stream()
                 .map(nodo -> new int[]{nodo.getX(), nodo.getY()})
                 .toList();
@@ -969,7 +969,7 @@ public class ServicioExperimentacion {
                 bloqueo.getInicioMinuto(), bloqueo.getFinMinuto(), nodos);
     }
 
-    private ExperimentacionResponse.UnidadDto aUnidadDto(UnidadTransporte unidad) {
+    ExperimentacionResponse.UnidadDto aUnidadDto(UnidadTransporte unidad) {
         Nodo ubicacion = unidad.getUbicacion();
         return new ExperimentacionResponse.UnidadDto(
                 unidad.getCodigo(),
@@ -1016,7 +1016,7 @@ public class ServicioExperimentacion {
                 plan.getRiesgosDeColapso());
     }
 
-    private ExperimentacionResponse.RutaDto aRutaDto(Ruta ruta) {
+    ExperimentacionResponse.RutaDto aRutaDto(Ruta ruta) {
         List<int[]> recorrido = ruta.getSecuenciaNodos().stream()
                 .map(nodo -> new int[]{nodo.getX(), nodo.getY()})
                 .toList();
@@ -1226,7 +1226,7 @@ public class ServicioExperimentacion {
         }
     }
 
-    private BiFunction<ContextoPlanificacion, Long, PlanRutas> funcionDePlanificacion(Planificador planificador) {
+    BiFunction<ContextoPlanificacion, Long, PlanRutas> funcionDePlanificacion(Planificador planificador) {
         if (planificador instanceof PlanificadorIACO iaco) {
             return iaco::ejecutar;
         }
@@ -1258,7 +1258,7 @@ public class ServicioExperimentacion {
         return aPedidoPendienteDto(pedido, Integer.MAX_VALUE);
     }
 
-    private ExperimentacionResponse.PedidoPendienteDto aPedidoPendienteDto(Pedido pedido, int minutoFinHorizonte) {
+    ExperimentacionResponse.PedidoPendienteDto aPedidoPendienteDto(Pedido pedido, int minutoFinHorizonte) {
         boolean fueraDeHorizonte = pedido.getMinutoLimiteEntrega() > minutoFinHorizonte;
         return new ExperimentacionResponse.PedidoPendienteDto(
                 pedido.getCodigo(),

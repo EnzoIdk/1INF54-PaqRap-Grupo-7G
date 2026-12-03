@@ -42,7 +42,7 @@ import { averiasVigentes } from "../utils/averias";
 import { replanificarEjecucionEnTiempoReal } from "../utils/rutasSinBloqueos";
 import { nivelUnidad } from "../utils/semaforo";
 import { ALTO_MAPA_KM, ANCHO_MAPA_KM, ETIQUETA_TIPO_UNIDAD } from "../utils/constants";
-import { ahoraEnLima, minutoDelMes } from "../utils/tiempoReal";
+import { minutoOperacionActual } from "../utils/tiempoReal";
 import type { AlgoritmoSolicitado, BloqueoDto, NodoMapa, TipoAveria } from "../types/Experimentacion";
 import "./CentroControlPage.css";
 import "./OperacionTiempoRealPage.css";
@@ -64,7 +64,7 @@ const ETIQUETA_AVERIA: Record<TipoAveria, string> = {
  *   registrar averías de cualquier unidad de la flota con replanificación inmediata.
  */
 const OperacionTiempoRealPage = () => {
-  const { conjuntos, cargando, error, ejecutarDiaADia, umbrales } = useExperimentacion();
+  const { cargando, error, ejecutarDiaADia, umbrales } = useExperimentacion();
 
   const escenario = useSimulacionStore((estado) => estado.escenario);
   const ejecuciones = useSimulacionStore((estado) => estado.ejecuciones);
@@ -88,6 +88,7 @@ const OperacionTiempoRealPage = () => {
   const agregarBloqueoDiaADia = useSimulacionStore((estado) => estado.agregarBloqueoDiaADia);
   const quitarBloqueoDiaADia = useSimulacionStore((estado) => estado.quitarBloqueoDiaADia);
   const corridaDiaADia = useSimulacionStore((estado) => estado.corridaDiaADia);
+  const cambiosDestinoDiaADia = useSimulacionStore((estado) => estado.cambiosDestinoDiaADia);
   const activarVistaDiaADia = useSimulacionStore((estado) => estado.activarVistaDiaADia);
 
   const [tabOperativa, setTabOperativa] = useState<string>("pedidos");
@@ -111,27 +112,19 @@ const OperacionTiempoRealPage = () => {
   const raizRef = useRef<HTMLDivElement>(null);
   const autoIniciadoRef = useRef(false);
 
-  // Al entrar a la página, activamos la vista en tiempo real con la hora actual de Lima.
+  // Al entrar a la página, activamos la vista en tiempo real con la hora del servidor.
   useEffect(() => {
-    activarVistaDiaADia(minutoDelMes(ahoraEnLima()));
+    activarVistaDiaADia(minutoOperacionActual());
   }, [activarVistaDiaADia]);
 
-  // Si aún no hay corrida de día a día (o el turno cargado quedó desfasado), la lanzamos automáticamente.
+  // Al entrar se trae el estado compartido de la operación (lo mantiene al día useOperacionDiaADia).
   useEffect(() => {
-    if (autoIniciadoRef.current || cargando || conjuntos.length === 0) {
+    if (autoIniciadoRef.current || cargando) {
       return;
     }
-    const minutoLima = minutoDelMes(ahoraEnLima());
-    const turnoVigenteCargado =
-      corridaDiaADia &&
-      minutoLima >= corridaDiaADia.escenario.minutoInicio &&
-      minutoLima <= corridaDiaADia.escenario.minutoFin;
-
-    if (!turnoVigenteCargado) {
-      autoIniciadoRef.current = true;
-      void ejecutarDiaADia();
-    }
-  }, [cargando, conjuntos.length, corridaDiaADia, ejecutarDiaADia]);
+    autoIniciadoRef.current = true;
+    void ejecutarDiaADia();
+  }, [cargando, ejecutarDiaADia]);
 
   useRelojSimulacion();
 
@@ -234,6 +227,7 @@ const OperacionTiempoRealPage = () => {
     pedidos,
     averias: averiasDiaADia,
     minutoActual,
+    cambiosDestino: cambiosDestinoDiaADia,
     ...umbrales,
   });
 
@@ -407,11 +401,12 @@ const OperacionTiempoRealPage = () => {
     : "TR";
 
   const contexto = escenario
-    ? `Turno vigente (${formatearHoraDelDia(escenario.minutoInicio)} – ${formatearHoraDelDia(escenario.minutoFin)}) · ${escenario.archivoVentas} · día ${escenario.dia} · ${escenario.pedidosDelTurno} pedidos` +
+    ? `Operación compartida · ${escenario.pedidosDelMes} pedido(s) registrados en línea · ${escenario.pedidosDelTurno} entrega(s)` +
+      (escenario.archivoBloqueos ? ` · bloqueos de ${escenario.archivoBloqueos}` : " · sin bloqueos del mes") +
       (ejecucion ? ` · ${ejecucion.algoritmo} · ${formatearSoles(ejecucion.metricas.costoOperativoTotal)}` : "")
     : cargando
-      ? "Sincronizando con la hora actual de Lima y planificando el turno vigente…"
-      : "Operación día a día sincronizada con la hora actual de Lima";
+      ? "Sincronizando con la hora del servidor…"
+      : "Operación día a día con la hora del servidor";
 
   return (
     <div className={`centro-control operacion-tr ${mapaCompleto ? "centro-control--mapa-completo" : ""}`} ref={raizRef}>
@@ -431,13 +426,13 @@ const OperacionTiempoRealPage = () => {
 
       {!escenario ? (
         <div className="centro-control__sin-plan">
-          <h2>{cargando ? "Planificando el turno vigente…" : "Operación en tiempo real"}</h2>
+          <h2>{cargando ? "Conectando con la operación…" : "Operación en tiempo real"}</h2>
           <p className="texto-secundario">
             {cargando
-              ? "Calculando las rutas del turno actual según la hora de Lima con la flota disponible."
+              ? "Trayendo el plan vigente y los pedidos registrados en línea."
               : error
-                ? `No se pudo iniciar automáticamente la operación: ${error}`
-                : "Inicie la planificación del turno vigente sincronizado con el reloj real de Lima."}
+                ? `No se pudo conectar con la operación: ${error}`
+                : "Los pedidos se registran en «Registro de pedidos»; aquí se ve cómo se atienden."}
           </p>
           <Boton
             variante="accion"
@@ -445,7 +440,7 @@ const OperacionTiempoRealPage = () => {
             disabled={cargando}
             onClick={() => void ejecutarDiaADia()}
           >
-            {cargando ? "Planificando turno…" : "Iniciar turno vigente"}
+            {cargando ? "Conectando…" : "Ver operación"}
           </Boton>
         </div>
       ) : (
@@ -511,9 +506,8 @@ const OperacionTiempoRealPage = () => {
                     disabled={cargando}
                     onChange={(evento) => cambiarAlgoritmoDiaADia(evento.target.value as AlgoritmoSolicitado)}
                   >
-                    <option value="IACO">Solo I-ACO</option>
-                    <option value="AGAESTW">Solo AGA-ES-TW</option>
-                    <option value="AMBOS">Ambos (I-ACO + AGA-ES-TW)</option>
+                    <option value="IACO">I-ACO</option>
+                    <option value="AGAESTW">AGA-ES-TW</option>
                   </select>
                 </label>
 
@@ -521,8 +515,8 @@ const OperacionTiempoRealPage = () => {
                   type="button"
                   className="centro-control__boton-vista"
                   disabled={cargando}
-                  title="Recalcular el plan del turno vigente con las incidencias actuales"
-                  onClick={() => void ejecutarDiaADia()}
+                  title="Replanificar ya, desde el minuto actual, los pedidos que aún no salen"
+                  onClick={() => void ejecutarDiaADia(undefined, true)}
                 >
                   <RefreshCw size={14} className={cargando ? "operacion-tr__giro" : ""} aria-hidden />
                   {cargando ? "Replanificando…" : "Replanificar"}

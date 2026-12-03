@@ -102,6 +102,11 @@ public class Pedido {
         return minutoSimulacion;
     }
 
+    /** Minuto de registro dentro del mes que usa la operacion dia a dia al recuperarlo. */
+    public void setMinutoSimulacion(int minutoSimulacion) {
+        this.minutoSimulacion = minutoSimulacion;
+    }
+
     public EstadoPedido getEstado() {
         return estado;
     }
@@ -112,6 +117,11 @@ public class Pedido {
 
     public LocalDateTime getRegistradoEn() {
         return registradoEn;
+    }
+
+    /** Instante de registro con la hora oficial de la operacion (Lima), no la del contenedor. */
+    public void setRegistradoEn(LocalDateTime registradoEn) {
+        this.registradoEn = registradoEn;
     }
 
     public String getCodigo() {

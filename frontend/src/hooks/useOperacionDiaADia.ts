@@ -1,29 +1,30 @@
 import { useEffect, useRef } from "react";
 import { useSimulacionStore } from "../store/simulacionStore";
-import type { AlgoritmoSolicitado } from "../types/Experimentacion";
-import { ahoraEnLima, minutoDelMes } from "../utils/tiempoReal";
-import { useExperimentacion } from "./useExperimentacion";
+import { operacionService } from "../services/operacionService";
+import { minutoOperacionActual } from "../utils/tiempoReal";
 
-const SEGUNDOS_ENTRE_COMPROBACIONES = 30;
+/** Cada cuánto se pregunta al servidor si la operación cambió (pedidos nuevos, replanificación). */
+const SEGUNDOS_ENTRE_CONSULTAS = 3;
 
 /**
  * Mantiene viva la operación día a día (RF-44) mientras el usuario navega
- * por cualquier pantalla: el reloj sigue la hora de Lima segundo a segundo y,
- * cuando el turno vigente termina (07:00, 15:00 o 23:00), se planifica solo
- * el turno siguiente con el mismo algoritmo.
+ * por cualquier pantalla: el reloj sigue la hora del servidor segundo a
+ * segundo y el plan se actualiza en cuanto el servidor replanifica (porque
+ * otro empleado registró un pedido, volvió una unidad o cambió un bloqueo).
+ * La consulta lleva la versión conocida: si nada cambió, el servidor
+ * responde sin cuerpo y no se descarga el plan.
  */
 export function useOperacionDiaADia(): void {
   const tiempoReal = useSimulacionStore((estado) => estado.tiempoReal);
   const sincronizarTiempoReal = useSimulacionStore((estado) => estado.sincronizarTiempoReal);
-  const { ejecutarDiaADia } = useExperimentacion();
-  const replanificandoRef = useRef(false);
+  const consultandoRef = useRef(false);
 
   useEffect(() => {
     if (!tiempoReal) {
       return;
     }
-    sincronizarTiempoReal(minutoDelMes(ahoraEnLima()));
-    const reloj = window.setInterval(() => sincronizarTiempoReal(minutoDelMes(ahoraEnLima())), 1000);
+    sincronizarTiempoReal(minutoOperacionActual());
+    const reloj = window.setInterval(() => sincronizarTiempoReal(minutoOperacionActual()), 1000);
     return () => window.clearInterval(reloj);
   }, [tiempoReal, sincronizarTiempoReal]);
 
@@ -31,30 +32,25 @@ export function useOperacionDiaADia(): void {
     if (!tiempoReal) {
       return;
     }
-    const comprobar = window.setInterval(() => {
+    const consultar = async () => {
       const estado = useSimulacionStore.getState();
-      if (!estado.tiempoReal || !estado.escenario || estado.cargando || replanificandoRef.current) {
+      if (!estado.tiempoReal || estado.cargando || consultandoRef.current) {
         return;
       }
-      if (minutoDelMes(ahoraEnLima()) < estado.escenario.minutoFin) {
-        return;
+      consultandoRef.current = true;
+      try {
+        const respuesta = await operacionService.estado(estado.versionOperacion);
+        const vigente = useSimulacionStore.getState();
+        if (respuesta && respuesta.corrida && vigente.tiempoReal && !vigente.cargando) {
+          vigente.registrarOperacion(respuesta, minutoOperacionActual());
+        }
+      } catch {
+        // Un corte momentáneo de red no detiene la operación: se reintenta en la siguiente consulta.
+      } finally {
+        consultandoRef.current = false;
       }
-      replanificandoRef.current = true;
-      void ejecutarDiaADia(algoritmoDeLaCorrida(estado.ejecuciones.map((ejecucion) => ejecucion.algoritmo)))
-        .finally(() => {
-          replanificandoRef.current = false;
-        });
-    }, SEGUNDOS_ENTRE_COMPROBACIONES * 1000);
-    return () => window.clearInterval(comprobar);
-  }, [tiempoReal, ejecutarDiaADia]);
-}
-
-function algoritmoDeLaCorrida(algoritmos: string[]): AlgoritmoSolicitado {
-  if (algoritmos.length === 0) {
-    return useSimulacionStore.getState().algoritmoDiaADia;
-  }
-  if (algoritmos.length !== 1) {
-    return "AMBOS";
-  }
-  return algoritmos[0] === "I-ACO" ? "IACO" : "AGAESTW";
+    };
+    const intervalo = window.setInterval(() => void consultar(), SEGUNDOS_ENTRE_CONSULTAS * 1000);
+    return () => window.clearInterval(intervalo);
+  }, [tiempoReal]);
 }

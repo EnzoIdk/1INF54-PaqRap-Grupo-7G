@@ -22,6 +22,7 @@ export type ModoSimulacion = "1D" | "5D" | "COLAPSO" | "DIA";
 /** Velocidad del modo día a día: un segundo real es un segundo simulado. */
 export const MINUTOS_POR_SEGUNDO_TIEMPO_REAL = 1 / 60;
 import { VELOCIDADES_REPRODUCCION } from "../utils/constants";
+import type { CambioDestinoDto, OperacionResponse } from "../types/Operacion";
 import { NIVELES_SEMAFORO, type NivelSemaforo } from "../utils/semaforo";
 
 /** Parametros por defecto del lanzador de la experimentacion numerica. */
@@ -108,6 +109,10 @@ interface SimulacionState {
   averiasDiaADia: AveriaSolicitada[];
   bloqueosDiaADia: BloqueoDto[];
   corridaDiaADia: ExperimentacionResponse | null;
+  /** Versión del estado compartido de la operación día a día que se está mostrando. */
+  versionOperacion: number | null;
+  /** Unidades que cambiaron de destino por un pedido más prioritario. */
+  cambiosDestinoDiaADia: CambioDestinoDto[];
   corridaSimulacion: ExperimentacionResponse | null;
   algoritmoVisibleDiaADia: string | null;
   segundosRealesDiaADia: number;
@@ -140,6 +145,8 @@ interface SimulacionState {
   quitarBloqueoDiaADia: (indice: number) => void;
   limpiarBloqueosDiaADia: () => void;
   registrarResultadoDiaADia: (resultado: ExperimentacionResponse, minutoActual: number) => void;
+  /** Aplica el estado compartido de la operación día a día que devolvió el servidor. */
+  registrarOperacion: (respuesta: OperacionResponse, minutoActual: number) => void;
   activarVistaDiaADia: (minutoActual: number) => void;
   activarVistaSimulacion: () => void;
   agregarPedidosAdicionales: (pedidos: PedidoAdicional[]) => void;
@@ -206,6 +213,8 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
   averiasDiaADia: [],
   bloqueosDiaADia: [],
   corridaDiaADia: null,
+  versionOperacion: null,
+  cambiosDestinoDiaADia: [],
   corridaSimulacion: null,
   algoritmoVisibleDiaADia: null,
   segundosRealesDiaADia: 0,
@@ -302,6 +311,17 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
         minutosPorSegundo: MINUTOS_POR_SEGUNDO_TIEMPO_REAL,
       };
     }),
+  registrarOperacion: (respuesta, minutoActual) => {
+    if (respuesta.corrida) {
+      get().registrarResultadoDiaADia(respuesta.corrida, minutoActual);
+    }
+    set({
+      cargando: false,
+      versionOperacion: respuesta.version,
+      cambiosDestinoDiaADia: respuesta.cambiosDestino,
+      algoritmoDiaADia: respuesta.algoritmo,
+    });
+  },
   activarVistaDiaADia: (minutoActual) =>
     set((estado) => {
       const corrida = estado.corridaDiaADia;

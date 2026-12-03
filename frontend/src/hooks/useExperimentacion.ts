@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo } from "react";
 import axios from "axios";
 import { experimentacionService } from "../services/experimentacionService";
+import { operacionService } from "../services/operacionService";
 import { seleccionarEjecucionVisible, useSimulacionStore } from "../store/simulacionStore";
 import type { AlgoritmoSolicitado, ConjuntoDatos, ParametrosVigentes } from "../types/Experimentacion";
-import { ahoraEnLima, minutoDelMes, turnoVigente } from "../utils/tiempoReal";
+import { ahoraEnLima, minutoOperacionActual, turnoVigente } from "../utils/tiempoReal";
 
 /** Umbrales por defecto, mientras el backend responde (STD 2.2). */
 const UMBRALES_POR_DEFECTO = { umbralAmbarPorcentaje: 0.33, umbralRojoPorcentaje: 0.66 };
@@ -37,7 +38,7 @@ export function useExperimentacion() {
   const parametrosVigentes = useSimulacionStore((estado) => estado.parametrosVigentes);
   const setParametrosVigentes = useSimulacionStore((estado) => estado.setParametrosVigentes);
   const pedidosAdicionales = useSimulacionStore((estado) => estado.pedidosAdicionales);
-  const registrarResultadoDiaADia = useSimulacionStore((estado) => estado.registrarResultadoDiaADia);
+  const registrarOperacion = useSimulacionStore((estado) => estado.registrarOperacion);
 
   useEffect(() => {
     let vigente = true;
@@ -94,46 +95,31 @@ export function useExperimentacion() {
   }, [parametrosColapso, pedidosAdicionales, iniciarCarga, registrarResultado, registrarError]);
 
   /**
-   * Operación día a día (RF-44): resuelve el turno vigente según la hora de
-   * Lima, con el archivo de ventas del mes actual, los bloqueos y averías
-   * registrados en tiempo real y los pedidos adicionales, y deja el reloj
-   * siguiendo la hora real.
+   * Operación día a día (RF-44): una sola operación compartida en el
+   * servidor, con los pedidos que los empleados registran en línea y la hora
+   * del servidor. Sin argumentos trae el estado vigente; con un algoritmo, o
+   * con `forzar`, pide además replanificar desde el minuto actual.
    */
   const ejecutarDiaADia = useCallback(
-    async (algoritmo?: AlgoritmoSolicitado) => {
-      const configuracion = configuracionDiaADia(useSimulacionStore.getState().conjuntos);
-      if (!configuracion) {
-        registrarError(
-          "No hay archivos de ventas cargados para operar día a día. Súbalos en Configuración → Archivos del cliente.",
-        );
-        return null;
-      }
+    async (algoritmo?: AlgoritmoSolicitado, forzar = false) => {
       iniciarCarga();
       try {
-        const actual = useSimulacionStore.getState();
-        const algEfectivo = algoritmo ?? actual.algoritmoDiaADia;
-        const resultado = await experimentacionService.ejecutar({
-          ...actual.parametros,
-          archivoVentas: configuracion.archivoVentas,
-          dia: configuracion.turno.dia,
-          horaInicio: configuracion.turno.horaInicio,
-          minutoDeInicio: 0,
-          segundoDeInicio: 0,
-          ventanaHoras: configuracion.turno.ventanaHoras,
-          maximoPedidos: MAXIMO_PEDIDOS_DIA_A_DIA,
-          algoritmo: algEfectivo,
-          averias: [],
-          pedidosAdicionales: actual.pedidosAdicionales,
-          bloqueosAdicionales: [],
-        }, "DIA_A_DIA");
-        registrarResultadoDiaADia(resultado, minutoDelMes(ahoraEnLima()));
-        return resultado;
+        const respuesta =
+          algoritmo || forzar
+            ? await operacionService.replanificar(algoritmo ?? useSimulacionStore.getState().algoritmoDiaADia)
+            : await operacionService.estado(null);
+        if (!respuesta || !respuesta.corrida) {
+          registrarError("El servidor no devolvió el estado de la operación día a día.");
+          return null;
+        }
+        registrarOperacion(respuesta, minutoOperacionActual());
+        return respuesta.corrida;
       } catch (causa: unknown) {
         registrarError(describirError(causa));
         return null;
       }
     },
-    [iniciarCarga, registrarResultadoDiaADia, registrarError],
+    [iniciarCarga, registrarOperacion, registrarError],
   );
 
   /** Graba en caliente los parámetros de flota y almacenes; solo un ADMIN puede hacerlo. */
@@ -188,9 +174,6 @@ export function useExperimentacion() {
     umbrales,
   };
 }
-
-/** Tope de pedidos del turno en el modo día a día. */
-const MAXIMO_PEDIDOS_DIA_A_DIA = 400;
 
 /**
  * Archivo de ventas y turno que corresponden a la hora real de Lima. Si el

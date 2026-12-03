@@ -39,6 +39,8 @@ public class Ruta {
     private Integer minutoTraslado;
     /** Ruta creada al replanificar los pedidos de una unidad averiada. */
     private boolean rescate;
+    /** Minuto en que la unidad cambio de destino por un pedido mas prioritario (operacion dia a dia). */
+    private Integer minutoDesvio;
 
     public Ruta(UnidadTransporte unidadTransporte, Almacen almacenOrigen, int minutoSalidaAlmacen) {
         this.unidadTransporte = unidadTransporte;
@@ -267,5 +269,57 @@ public class Ruta {
     public void marcarRescate() {
         this.rescate = true;
         paradas.forEach(ParadaRuta::marcarReasignada);
+    }
+
+    // ============================================================ DESVIO POR PRIORIDAD
+
+    /**
+     * Cambia el destino de una ruta en curso (operacion dia a dia): conserva
+     * el recorrido hasta el nodo {@code indiceNodo} y las entregas que la
+     * unidad ya alcanzo en el minuto {@code minutoReplanificacion}; desde ese
+     * nodo sigue la {@code continuacion}, construida desde el mismo nodo y
+     * minuto con la carga que la unidad lleva a bordo.
+     */
+    public void desviar(int indiceNodo, int minutoReplanificacion, Ruta continuacion) {
+        paradas.removeIf(parada -> parada.getMinutoLlegada() > minutoReplanificacion);
+        paradas.addAll(continuacion.getParadas());
+
+        List<Nodo> nodos = new ArrayList<>(secuenciaNodos.subList(0, indiceNodo + 1));
+        List<Integer> minutos = new ArrayList<>(minutosPorNodo.subList(0, indiceNodo + 1));
+        double recorridoKm = 0;
+        for (int i = 1; i < nodos.size(); i++) {
+            recorridoKm += Math.abs(nodos.get(i).getX() - nodos.get(i - 1).getX())
+                    + Math.abs(nodos.get(i).getY() - nodos.get(i - 1).getY());
+        }
+        List<Nodo> nuevos = continuacion.getSecuenciaNodos();
+        List<Integer> minutosNuevos = continuacion.getMinutosPorNodo();
+        for (int i = 1; i < nuevos.size(); i++) {
+            nodos.add(nuevos.get(i));
+            minutos.add(minutosNuevos.get(i));
+        }
+        int minutoCorte = minutosPorNodo.get(indiceNodo);
+        definirRecorrido(nodos, minutos);
+
+        this.distanciaKm = recorridoKm + continuacion.getDistanciaKm();
+        this.almacenDestino = continuacion.getAlmacenDestino();
+        this.minutoInicioRetorno = continuacion.getMinutoInicioRetorno();
+        this.minutoLlegadaAlmacen = continuacion.getMinutoLlegadaAlmacen();
+        if (continuacion.getMinutoInicioAlimentacion() != null) {
+            programarAlimentacion(continuacion.getMinutoInicioAlimentacion(),
+                    continuacion.getMinutoFinAlimentacion(), continuacion.isAlimentacionDentroDeVentana());
+        } else if (minutoInicioAlimentacion != null && minutoInicioAlimentacion >= minutoCorte) {
+            minutoInicioAlimentacion = null;
+            minutoFinAlimentacion = null;
+            alimentacionDentroDeVentana = false;
+        }
+        this.minutoDesvio = minutoCorte;
+    }
+
+    public boolean isDesviada() {
+        return minutoDesvio != null;
+    }
+
+    public Integer getMinutoDesvio() {
+        return minutoDesvio;
     }
 }

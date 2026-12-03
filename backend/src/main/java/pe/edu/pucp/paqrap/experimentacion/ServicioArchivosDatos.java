@@ -11,11 +11,14 @@ import pe.edu.pucp.paqrap.carga.LectorVentas;
 import pe.edu.pucp.paqrap.carga.ResultadoCarga;
 import pe.edu.pucp.paqrap.exception.CargaArchivoException;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -138,6 +141,39 @@ public class ServicioArchivosDatos {
                     resumen.getDetalleRechazos().stream().limit(MAXIMO_RECHAZOS_REPORTADOS).toList());
         } catch (IOException e) {
             throw new CargaArchivoException("No se pudo guardar el archivo " + nombre, e);
+        } finally {
+            borrarCarpeta(carpetaTemporal);
+        }
+    }
+
+    /**
+     * Agrega una linea al archivo de bloqueos del mes ({@code bloqueo.aamm.txt}),
+     * creandolo si no existe. La linea se valida sola antes de tocar el archivo.
+     */
+    public synchronized ResultadoSubida agregarBloqueo(YearMonth mes, String linea) {
+        String limpia = linea == null ? "" : linea.strip();
+        String nombre = String.format("bloqueo.%02d%02d.txt", mes.getYear() % 100, mes.getMonthValue());
+        Path carpetaTemporal = null;
+        try {
+            carpetaTemporal = Files.createTempDirectory("paqrap-bloqueo");
+            Path soloLinea = carpetaTemporal.resolve(nombre);
+            Files.writeString(soloLinea, limpia + System.lineSeparator());
+            ResultadoCarga resumen = lectorBloqueos.leer(soloLinea).resumen();
+            if (resumen.getRegistrosAceptados() != 1) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "El bloqueo debe tener el formato ##d##h##m-##d##h##m:x1,y1,x2,y2,… "
+                                + (resumen.getDetalleRechazos().isEmpty() ? "" : "(" + resumen.getDetalleRechazos().get(0) + ")"));
+            }
+            String anterior = localizador.existe(nombre) ? Files.readString(localizador.localizar(nombre)) : "";
+            StringBuilder contenido = new StringBuilder(anterior);
+            if (!anterior.isEmpty() && !anterior.endsWith("\n")) {
+                contenido.append(System.lineSeparator());
+            }
+            contenido.append(limpia).append(System.lineSeparator());
+            return subir(TipoArchivo.BLOQUEOS, nombre,
+                    new ByteArrayInputStream(contenido.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (IOException e) {
+            throw new CargaArchivoException("No se pudo registrar el bloqueo en " + nombre, e);
         } finally {
             borrarCarpeta(carpetaTemporal);
         }

@@ -291,7 +291,7 @@ public class CargadorEscenario {
      * separado (1 h por entrega parcial) y conserva el codigo con un sufijo
      * /1, /2... para que se reconozca el pedido original.
      */
-    private List<Pedido> dividirEnEntregasParciales(List<Pedido> pedidos) {
+    public List<Pedido> dividirEnEntregasParciales(List<Pedido> pedidos) {
         int capacidadMaxima = Math.max(parametrosFlota().capacidadAuto(),
                 Math.max(parametrosFlota().capacidadMoto(), parametrosFlota().capacidadBicicleta()));
         List<Pedido> resultado = new ArrayList<>(pedidos.size());

@@ -77,6 +77,15 @@ public class CatalogoDatos {
                 localizador.listarNombres());
     }
 
+    /**
+     * Archivos de bloqueos y mantenimiento de un mes, exista o no su archivo
+     * de ventas: la operacion dia a dia no usa ventas (sus pedidos se
+     * registran en linea), pero si los bloqueos y el mantenimiento del mes.
+     */
+    public ConjuntoDatos conjuntoDelMes(int anio, int mes) {
+        return construirConjunto(anio, mes, localizador.listarNombres());
+    }
+
     private ConjuntoDatos construirConjunto(int anio, int mes, List<String> nombres) {
         String archivoVentas = String.format("ventas.%04d%02d.txt", anio, mes);
         String archivoBloqueos = String.format("bloqueo.%02d%02d.txt", anio % 100, mes);

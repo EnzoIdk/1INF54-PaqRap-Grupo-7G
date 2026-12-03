@@ -73,6 +73,12 @@ para usarlo, `docker compose up -d db` y `mvn spring-boot:run`.
 
 ### Flujo de uso
 
+0. **Operación en tiempo real y Registro de pedidos** — la operación día a día es
+   una sola para todos los empleados y corre con la hora del servidor. Cada
+   empleado registra pedidos (o bloqueos) en *Registro de pedidos*; el servidor
+   replanifica en segundos y el mapa de *Operación en tiempo real* se actualiza
+   en todos los navegadores. Una unidad en ruta cambia de destino cuando llega un
+   pedido más urgente que ella atiende antes que cualquier unidad libre.
 1. **Consola de Simulación** — cuatro escenarios: **Día a día** (el turno vigente
    con la hora real de Lima; el reloj sigue la hora real y al cambiar de turno se
    planifica solo el siguiente), **1 día**, **5 días** y **hasta el colapso**. Se
@@ -117,6 +123,13 @@ siguiente, sin retrasar ninguna entrega que cumplía su plazo.
 | `GET` | `/api/simulaciones-compartidas` | Planes recientes que otros navegadores pueden abrir |
 | `GET` | `/api/simulaciones-compartidas/{id}` | Plan completo de una simulación compartida |
 | `GET` | `/api/simulaciones-compartidas/estado` | Corridas del planificador en curso y en espera |
+| `GET` | `/api/operacion?version=N` | Plan vigente de la operación día a día compartida (204 si no cambió) |
+| `GET` | `/api/operacion/pedidos` | Pedidos registrados en línea y su estado, sin el plan |
+| `POST` | `/api/operacion/pedidos` | Registra un pedido con la hora del servidor y replanifica |
+| `POST` | `/api/operacion/pedidos/archivo` | Registra varios pedidos desde un archivo (`x,y,cIdCliente,cantidad,plazo` por línea) |
+| `POST` | `/api/operacion/bloqueos` | Agrega un bloqueo al archivo del mes y replanifica |
+| `POST` | `/api/operacion/replanificar` | Replanifica de inmediato (opcional `algoritmo`) |
+| `DELETE` | `/api/admin/operacion` | (ADMIN) Limpia la tabla de pedidos y el plan de la operación |
 
 Las tres ejecuciones aceptan `pedidosAdicionales`: pedidos registrados por el usuario
 (`clienteId`, `posX`, `posY`, `cantidadProducto`, `plazoHoras`, `dia`, `hora`, `minuto`).

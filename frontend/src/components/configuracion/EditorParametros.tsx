@@ -122,7 +122,11 @@ const EditorParametros = ({ vigentes, onGuardar, onRestablecer }: EditorParametr
     setGuardando(true);
     try {
       await onGuardar(flota, almacen);
-      setMensaje({ tipo: "ok", texto: "Parámetros guardados. Se aplican desde la próxima planificación." });
+      setMensaje({
+        tipo: "ok",
+        texto:
+          "Parámetros guardados. La operación en tiempo real se replanifica ya con estos valores; las simulaciones los toman en su próxima ejecución.",
+      });
     } catch (causa: unknown) {
       setMensaje({ tipo: "error", texto: describirError(causa) });
     } finally {
@@ -148,8 +152,9 @@ const EditorParametros = ({ vigentes, onGuardar, onRestablecer }: EditorParametr
         <div>
           <h2 className="tarjeta__titulo">Parámetros de operación (administrador)</h2>
           <p className="tarjeta__contexto">
-            Cambios en caliente: aplican desde la próxima planificación, sin reiniciar el sistema. Al reiniciar el
-            servidor vuelven los valores de application.yml
+            Cambios en caliente, sin reiniciar el sistema: la operación en tiempo real se replanifica al guardar y las
+            simulaciones los toman en su próxima ejecución. Al reiniciar el servidor vuelven los valores de
+            application.yml
           </p>
         </div>
         <div className="editor-parametros__acciones">
