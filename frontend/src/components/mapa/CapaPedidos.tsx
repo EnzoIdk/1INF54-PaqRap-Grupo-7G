@@ -8,16 +8,29 @@ interface CapaPedidosProps {
   pedidos: EstadoPedidoEnMapa[];
   escala: EscalaMapa;
   unidadEnfocada: string | null;
+  /** Con el minuto, las entregas viejas se retiran del mapa para no saturarlo. */
+  minutoActual?: number;
 }
+
+/** Minutos que un pedido entregado sigue en el mapa después de su entrega. */
+const MINUTOS_VISIBLE_ENTREGADO = 120;
 
 /**
  * Destino de cada pedido: circulo de 7 px con borde blanco, en el color de
  * su estado (STD 2.6.3). El color nunca es el unico portador de
  * informacion: la etiqueta emergente describe el estado con palabras.
  */
-const CapaPedidos = ({ pedidos, escala, unidadEnfocada }: CapaPedidosProps) => (
+const CapaPedidos = ({ pedidos, escala, unidadEnfocada, minutoActual }: CapaPedidosProps) => (
   <g>
-    {pedidos.map((pedido) => {
+    {pedidos
+      .filter(
+        (pedido) =>
+          minutoActual === undefined ||
+          pedido.estado !== "ENTREGADO" ||
+          pedido.minutoLlegada === null ||
+          minutoActual - pedido.minutoLlegada <= MINUTOS_VISIBLE_ENTREGADO,
+      )
+      .map((pedido) => {
       const atenuado =
         unidadEnfocada !== null && pedido.codigoUnidad !== null && pedido.codigoUnidad !== unidadEnfocada;
 

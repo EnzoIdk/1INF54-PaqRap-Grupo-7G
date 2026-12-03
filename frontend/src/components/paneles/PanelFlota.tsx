@@ -6,6 +6,7 @@ import type { EscenarioDto, RutaDto, TipoAveria, TipoUnidad } from "../../types/
 import { COLOR_TIPO_UNIDAD, ETIQUETA_TIPO_UNIDAD } from "../../utils/constants";
 import { formatearHoraDelDia, formatearTiempoSimulado } from "../../utils/formatters";
 import { descargarItinerario } from "../../utils/reportes";
+import { motivoPocoUso, perfilesDeFlota } from "../../utils/usoFlota";
 import {
   COLOR_NIVEL,
   ETIQUETA_NIVEL,
@@ -58,6 +59,8 @@ const PanelFlota = ({
   umbrales = UMBRALES_POR_DEFECTO,
   onRegistrarAveria,
 }: PanelFlotaProps) => {
+  // Por qué una unidad quedó sin asignación (p. ej. las bicicletas): se explica al pasar el cursor.
+  const perfiles = useMemo(() => perfilesDeFlota(escenario?.flota ?? [], rutas), [escenario?.flota, rutas]);
   // Compartidos con el mapa: ocultar un tipo o un nivel aquí también lo oculta allí (RF-59, D06).
   const tiposVisibles = useSimulacionStore((estado) => estado.tiposVisibles);
   const alternarTipo = useSimulacionStore((estado) => estado.alternarTipoVisible);
@@ -235,7 +238,17 @@ const PanelFlota = ({
                 </span>
                 <span className="panel-flota__datos">
                   <span className="panel-flota__codigo cifra">{unidad.codigoUnidad}</span>
-                  <span className="panel-flota__situacion">
+                  <span
+                    className="panel-flota__situacion"
+                    title={
+                      unidad.sinAsignacion
+                        ? (() => {
+                            const perfil = perfiles.find((candidato) => candidato.tipo === unidad.tipoUnidad);
+                            return perfil ? motivoPocoUso(perfil, perfiles) : undefined;
+                          })()
+                        : undefined
+                    }
+                  >
                     {!averiada && enRefrigerio.has(unidad.codigoUnidad)
                       ? `En refrigerio hasta las ${formatearHoraDelDia(enRefrigerio.get(unidad.codigoUnidad) ?? 0)}`
                       : describir(unidad, averiada, enMantenimiento)}
@@ -385,7 +398,13 @@ function rutaVigente(rutas: RutaDto[], codigoUnidad: string, minutoActual: numbe
 
 function describir(unidad: PosicionUnidad, averiada: boolean, enMantenimiento: boolean): string {
   if (averiada) {
-    return "Averiada · carga reasignada";
+    if (unidad.detenidaPorAveria === "TRASLADADA") {
+      return "Averiada · trasladada al almacén central";
+    }
+    if (unidad.detenidaPorAveria === "EN_EL_LUGAR" && !unidad.enAlmacen) {
+      return `Averiada · detenida en (${Math.round(unidad.x)}, ${Math.round(unidad.y)}) · pedidos replanificados`;
+    }
+    return "Averiada · fuera de servicio · pedidos replanificados";
   }
   if (unidad.retornando) {
     return unidad.almacenDestino ? `Retornando a ${unidad.almacenDestino}` : "Retornando al almacén";
@@ -400,7 +419,7 @@ function describir(unidad: PosicionUnidad, averiada: boolean, enMantenimiento: b
     return "En mantenimiento preventivo";
   }
   if (unidad.sinAsignacion) {
-    return "Disponible · sin asignación";
+    return "Disponible · en reserva (sin asignación)";
   }
   if (unidad.finalizada) {
     return `Ruta completada · ${unidad.entregasTotales} entregas`;

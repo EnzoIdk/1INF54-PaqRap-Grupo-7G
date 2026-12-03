@@ -80,7 +80,19 @@ const LeyendaMapa = ({ almacenCentral }: LeyendaMapaProps) => (
           <svg width={26} height={8} aria-hidden>
             <line x1={0} y1={4} x2={26} y2={4} stroke="var(--color-azul-accion)" strokeWidth={2} />
           </svg>
-          Ruta planificada
+          Ruta en curso (aparece al salir)
+        </li>
+        <li>
+          <svg width={26} height={8} aria-hidden>
+            <line x1={0} y1={4} x2={26} y2={4} stroke="var(--color-azul-accion)" strokeWidth={1.5} strokeDasharray="3 4" opacity={0.6} />
+          </svg>
+          Programada (opción en Filtros)
+        </li>
+        <li>
+          <svg width={26} height={8} aria-hidden>
+            <line x1={0} y1={4} x2={26} y2={4} stroke="var(--color-ruta-rescate)" strokeWidth={3} strokeDasharray="7 4" />
+          </svg>
+          Rescate tras una avería
         </li>
         <li>
           <svg width={26} height={8} aria-hidden>
@@ -125,15 +137,24 @@ const LeyendaMapa = ({ almacenCentral }: LeyendaMapaProps) => (
       <ul>
         {TIPOS_AVERIA.map((tipo, indice) => (
           <li key={tipo}>
-            <svg width={16} height={16} aria-hidden>
-              <circle cx={8} cy={8} r={7} fill={COLOR_TIPO_AVERIA[tipo]} />
-              <text x={8} y={11.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="#ffffff">
-                {indice + 1}
+            <svg width={44} height={16} aria-hidden>
+              <rect x={1} y={1} width={42} height={14} rx={7} fill={COLOR_TIPO_AVERIA[tipo]} />
+              <text x={22} y={11.5} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#ffffff">
+                ⚠ T{indice + 1}
               </text>
             </svg>
             {ETIQUETA_TIPO_AVERIA[tipo]}
           </li>
         ))}
+        <li>
+          <svg width={18} height={16} aria-hidden>
+            <path d="M 9 1 L 17 15 L 1 15 Z" fill="var(--color-averia-2)" />
+            <text x={9} y={13.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="#ffffff">
+              !
+            </text>
+          </svg>
+          Lugar donde quedó la unidad
+        </li>
         <li>
           <svg width={16} height={16} aria-hidden>
             <circle cx={8} cy={8} r={6} fill="url(#trama-leyenda)" stroke="var(--color-texto-tenue)" strokeWidth={1.5} />

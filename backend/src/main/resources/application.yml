@@ -11,6 +11,11 @@ server:
 spring:
   application:
     name: paqrap-backend
+  servlet:
+    multipart:
+      # Archivos del cliente subidos desde el visualizador (los de ventas de un mes rondan 1-2 MB).
+      max-file-size: 25MB
+      max-request-size: 26MB
   datasource:
     url: jdbc:postgresql://localhost:5432/paqrap
     username: paqrap
@@ -27,6 +32,10 @@ spring:
 # debe escribirse en el codigo; todo valor configurable se lee desde aqui
 # (STD 2.3).
 paqrap:
+  datos:
+    # Carpeta donde se guardan los archivos subidos desde el visualizador
+    # (en Docker es un volumen, para que sobrevivan a cada despliegue).
+    directorio-subidos: ${PAQRAP_DATOS_SUBIDOS:datos-subidos}
   seguridad:
     login:
       # Limite de intentos fallidos de inicio de sesion (fuerza bruta).

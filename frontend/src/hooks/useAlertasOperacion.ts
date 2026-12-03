@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { AveriaSolicitada, EjecucionDto, EscenarioDto } from "../types/Experimentacion";
 import type { EstadoPedidoEnMapa } from "./usePosicionesFlota";
 import { MINUTOS_POR_HORA } from "../utils/constants";
+import { minutoFinDeAveria } from "../utils/averias";
 import {
   formatearMilisegundos,
   formatearMotivoColapso,
@@ -69,15 +70,51 @@ export function useAlertasOperacion({
       });
     }
 
-    // --- Averias vigentes ---
+    // --- Averias: qué le pasó a la unidad y qué se hizo con sus pedidos (RF-05, RF-22) ---
     averias
       .filter((averia) => averia.minutoSimulacion <= minutoActual)
       .forEach((averia) => {
+        const fin = minutoFinDeAveria(averia.tipo, averia.minutoSimulacion);
+        const evento = ejecucion.eventosAveria?.find(
+          (candidato) => candidato.codigoUnidad === averia.codigoUnidad && candidato.minuto === averia.minutoSimulacion,
+        );
+        if (minutoActual >= fin) {
+          // Ya reparada: queda un aviso informativo durante una hora.
+          if (minutoActual - fin <= MINUTOS_POR_HORA) {
+            alertas.push({
+              id: `averia-fin-${averia.codigoUnidad}-${averia.minutoSimulacion}`,
+              gravedad: "informativa",
+              titulo: `${averia.codigoUnidad} vuelve a operar`,
+              detalle: `Terminó su avería ${etiquetaTipoAveria(averia.tipo)} a las ${formatearTiempoSimulado(fin)}.`,
+              codigoUnidad: averia.codigoUnidad,
+            });
+          }
+          return;
+        }
+        const lugar = evento
+          ? evento.enRuta
+            ? `Se detuvo en ruta en (${evento.posX}, ${evento.posY})`
+            : `Estaba en el almacén (${evento.posX}, ${evento.posY})`
+          : "Quedó fuera de servicio";
+        const reasignacion = evento
+          ? evento.pedidosReasignados.length === 0
+            ? "No llevaba pedidos pendientes."
+            : `${evento.pedidosReasignados.length} pedido(s) replanificados` +
+              (evento.unidadesRescate.length > 0 ? ` a ${evento.unidadesRescate.join(", ")}` : "") +
+              (evento.pedidosSinRescate.length > 0 ? `; ${evento.pedidosSinRescate.length} sin unidad de rescate` : "") +
+              "."
+          : "Su carga se replanifica con las unidades operativas.";
+        const traslado =
+          evento?.almacenTraslado && evento.minutoTraslado !== null && evento.minutoTraslado !== undefined
+            ? ` Pasa a ${evento.almacenTraslado} a las ${formatearTiempoSimulado(evento.minutoTraslado)}.`
+            : "";
         alertas.push({
           id: `averia-${averia.codigoUnidad}-${averia.minutoSimulacion}`,
           gravedad: "roja",
           titulo: `Avería ${etiquetaTipoAveria(averia.tipo)} en ${averia.codigoUnidad}`,
-          detalle: `Ocurrió a las ${formatearTiempoSimulado(averia.minutoSimulacion)}. Su carga se reasigna a las unidades operativas.`,
+          detalle:
+            `${lugar} a las ${formatearTiempoSimulado(averia.minutoSimulacion)}. ${reasignacion}` +
+            `${traslado} Vuelve a operar a las ${formatearTiempoSimulado(fin)}.`,
           codigoUnidad: averia.codigoUnidad,
         });
       });

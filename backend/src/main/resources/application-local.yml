@@ -23,6 +23,13 @@ spring:
   flyway:
     enabled: false
 
+# Datos del cliente para desarrollar y probar en local: la carpeta datos-cliente/
+# de la raiz del repositorio (solo lectura). La solucion desplegada no trae
+# ventas ni bloqueos; alli se suben desde Configuracion > Archivos del cliente.
+paqrap:
+  datos:
+    directorio-adicional: ${PAQRAP_DATOS_ADICIONALES:../datos-cliente}
+
 logging:
   level:
     pe.edu.pucp.paqrap: INFO

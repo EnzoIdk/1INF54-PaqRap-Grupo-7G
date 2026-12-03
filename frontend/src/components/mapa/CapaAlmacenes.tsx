@@ -96,6 +96,20 @@ const MarcadorAlmacen = ({
           strokeWidth={2}
         />
       )}
+      {/* Semáforo + vacío del stock: anillo grueso alrededor del almacén, visible de lejos. */}
+      {!esCentral && (
+        <rect
+          x={cx - lado / 2 - 6}
+          y={cy - lado / 2 - 6}
+          width={lado + 12}
+          height={lado + 12}
+          rx={10}
+          fill="none"
+          stroke={semaforo.colorCss}
+          strokeWidth={5}
+          strokeDasharray={semaforo.color === "VACIO" ? "6 4" : undefined}
+        />
+      )}
       <rect
         x={cx - lado / 2}
         y={cy - lado / 2}
@@ -103,8 +117,8 @@ const MarcadorAlmacen = ({
         height={lado}
         rx={6}
         fill={esCentral ? "var(--color-azul-paqrap)" : "var(--color-azul-accion)"}
-        stroke={esCentral ? "var(--color-azul-paqrap)" : semaforo.colorCss}
-        strokeWidth={esCentral ? 0 : 3}
+        stroke="var(--color-fondo)"
+        strokeWidth={esCentral ? 0 : 2}
       />
       {/* Nave con techo a dos aguas y portón: un almacén, no una casa. */}
       <path
@@ -122,9 +136,18 @@ const MarcadorAlmacen = ({
         strokeWidth={2}
         strokeLinejoin="round"
       />
-      <text x={cx} y={cy + lado / 2 + 13} className="mapa__etiqueta-almacen">
-        {esCentral ? "Central · ∞" : `${almacen.stockActual} u`}
-      </text>
+      {esCentral ? (
+        <text x={cx} y={cy + lado / 2 + 13} className="mapa__etiqueta-almacen">
+          Central · ∞
+        </text>
+      ) : (
+        <g className="mapa__pastilla-almacen">
+          <rect x={cx - 33} y={cy + lado / 2 + 9} width={66} height={16} rx={8} fill={semaforo.colorCss} />
+          <text x={cx} y={cy + lado / 2 + 20.5}>
+            {almacen.stockActual} u · {Math.round(semaforo.porcentajeDisponible * 100)}%
+          </text>
+        </g>
+      )}
       <title>
         {`${almacen.codigo} (${almacen.posX}, ${almacen.posY})\n` +
           (esCentral

@@ -1,0 +1,140 @@
+/* Archivos del cliente: lista y carga de ventas, bloqueos y mantenimiento. */
+
+.archivos-cliente__cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.archivos-cliente__formulario {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.archivos-cliente__formulario label {
+  display: grid;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+
+.archivos-cliente__formulario small {
+  font-weight: 400;
+  color: var(--color-texto-tenue);
+}
+
+.archivos-cliente__formulario select,
+.archivos-cliente__formulario input[type="file"] {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background-color: var(--color-fondo);
+  color: var(--color-texto);
+  font-size: 13px;
+}
+
+.archivos-cliente__formulario input[type="file"] {
+  padding: 6px 8px;
+}
+
+.archivos-cliente__ayuda,
+.archivos-cliente__aviso {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+}
+
+.archivos-cliente__ayuda code {
+  font-family: var(--fuente-mono);
+}
+
+.archivos-cliente__aviso {
+  padding: 8px 10px;
+  border: 1px solid var(--color-borde-error);
+  border-radius: var(--radio);
+  background-color: var(--color-rojo-suave);
+  color: var(--color-texto-error);
+}
+
+.archivos-cliente__resultado {
+  padding: 10px 12px;
+  border: 1px solid var(--color-semaforo-verde);
+  border-radius: var(--radio);
+  background-color: var(--color-verde-suave);
+  color: var(--color-texto);
+  font-size: 12.5px;
+}
+
+.archivos-cliente__resultado ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--color-texto-secundario);
+}
+
+.archivos-cliente__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.archivos-cliente__filtros button {
+  padding: 4px 10px;
+  border: 1px solid var(--color-borde);
+  border-radius: 14px;
+  background: none;
+  color: var(--color-texto-secundario);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.archivos-cliente__filtros .archivos-cliente__filtro--activo {
+  border-color: var(--color-azul-accion);
+  background-color: var(--color-azul-suave);
+  color: var(--color-enlace);
+  font-weight: 600;
+}
+
+.archivos-cliente__lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 4px 16px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.archivos-cliente__lista li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 64px 30px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--color-borde);
+  font-size: 12.5px;
+}
+
+.archivos-cliente__origen {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background-color: var(--color-gris-suave);
+  color: var(--color-texto-secundario);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.archivos-cliente__origen--subido {
+  background-color: var(--color-azul-suave);
+  color: var(--color-enlace);
+}
+
+@media (max-width: 760px) {
+  .archivos-cliente__formulario {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

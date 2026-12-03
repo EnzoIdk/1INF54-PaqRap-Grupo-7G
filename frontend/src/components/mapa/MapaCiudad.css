@@ -279,3 +279,74 @@
 .mapa__sugerencia-lista--compacta button {
   padding: 4px 6px;
 }
+
+/* Averías: halo pulsante y etiqueta con tipo y cuenta regresiva (rubrica D10-D13). */
+.mapa__halo-averia {
+  opacity: 0.32;
+  animation: halo-averia 1.3s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+@keyframes halo-averia {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+.mapa__etiqueta-averia rect {
+  stroke: var(--color-fondo);
+  stroke-width: 1.5px;
+}
+
+.mapa__etiqueta-averia text {
+  fill: #ffffff;
+  font-family: var(--fuente-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+/* Lugar donde ocurrió una avería, mientras dura (aunque la unidad ya pasó al central). */
+.mapa__lugar-averia path {
+  stroke: var(--color-fondo);
+  stroke-width: 1.5px;
+}
+
+.mapa__lugar-averia text {
+  fill: var(--color-texto);
+  font-family: var(--fuente-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--color-fondo);
+  stroke-width: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mapa__halo-averia {
+    animation: none;
+  }
+}
+
+/* Stock del almacén intermedio sobre una pastilla del color de su semáforo. */
+.mapa__pastilla-almacen rect {
+  stroke: var(--color-fondo);
+  stroke-width: 1.5px;
+}
+
+.mapa__pastilla-almacen text {
+  fill: #ffffff;
+  font-family: var(--fuente-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+}

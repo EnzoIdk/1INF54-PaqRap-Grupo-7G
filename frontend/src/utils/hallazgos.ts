@@ -1,7 +1,8 @@
-import type { EjecucionDto, TipoUnidad } from "../types/Experimentacion";
+import type { EjecucionDto, TipoUnidad, UnidadDto } from "../types/Experimentacion";
 import { ETIQUETA_TIPO_UNIDAD } from "./constants";
 import { formatearSoles } from "./formatters";
 import { calcularCuellosDeBotella, calcularIndicadores } from "./reportes";
+import { motivoPocoUso, perfilesDeFlota } from "./usoFlota";
 
 /**
  * Lectura automática de una ejecución: convierte los indicadores en
@@ -24,7 +25,7 @@ const porcentaje = (valor: number) => `${Math.round(valor * 100)} %`;
 /** Umbral de holgura bajo el cual una entrega queda "al límite" (min). */
 const HOLGURA_AJUSTADA_MIN = 60;
 
-export function generarHallazgos(ejecucion: EjecucionDto): Hallazgo[] {
+export function generarHallazgos(ejecucion: EjecucionDto, flota: UnidadDto[] = []): Hallazgo[] {
   const datos = calcularIndicadores(ejecucion);
   const cuellos = calcularCuellosDeBotella(ejecucion);
   const hallazgos: Hallazgo[] = [];
@@ -170,7 +171,26 @@ export function generarHallazgos(ejecucion: EjecucionDto): Hallazgo[] {
     });
   }
 
-  // 9. Reserva de flota.
+  // 9. Uso de cada tipo de unidad: por qué un tipo (las bicicletas, típicamente) sale poco o nada.
+  const perfiles = perfilesDeFlota(flota, ejecucion.rutas);
+  if (perfiles.length > 1) {
+    const resumenUso = perfiles
+      .map((perfil) => `${ETIQUETA_TIPO_UNIDAD[perfil.tipo]}: ${perfil.usadas}/${perfil.unidades}`)
+      .join(" · ");
+    const pocoUsado = perfiles
+      .filter((perfil) => perfil.usadas / perfil.unidades < 0.25)
+      .sort((a, b) => a.usadas / a.unidades - b.usadas / b.unidades)[0];
+    hallazgos.push({
+      id: "uso-por-tipo",
+      gravedad: "bien",
+      titulo: pocoUsado
+        ? `${ETIQUETA_TIPO_UNIDAD[pocoUsado.tipo]}: ${pocoUsado.usadas} de ${pocoUsado.unidades} salieron a ruta`
+        : "Todos los tipos de unidad salieron a ruta",
+      detalle: pocoUsado ? `${resumenUso}. ${motivoPocoUso(pocoUsado, perfiles)}` : resumenUso,
+    });
+  }
+
+  // 10. Reserva de flota.
   const { unidadesEnRuta, unidadesDisponibles } = ejecucion.metricas;
   if (unidadesDisponibles > 0) {
     const uso = unidadesEnRuta / unidadesDisponibles;

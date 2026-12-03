@@ -11,6 +11,7 @@ import LoginPage from "./pages/LoginPage";
 import ConfigurarAdminPage from "./pages/ConfigurarAdminPage";
 import UsuariosPage from "./pages/UsuariosPage";
 import { useOperacionDiaADia } from "./hooks/useOperacionDiaADia";
+import { useSimulacionStore } from "./store/simulacionStore";
 import "./App.css";
 
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
@@ -50,9 +51,10 @@ const RutasProtegidas = () => {
 /** Contenido para un usuario con sesión; mantiene viva la operación día a día. */
 const AplicacionAutenticada = ({ esAdmin }: { esAdmin: boolean }) => {
   useOperacionDiaADia();
+  const mapaCompleto = useSimulacionStore((estado) => estado.mapaCompleto);
   return (
     <div className="aplicacion">
-      <Navside />
+      {!mapaCompleto && <Navside />}
       <main className="aplicacion__contenido">
         <Routes>
           <Route path="/tiempo-real" element={<OperacionTiempoRealPage />} />

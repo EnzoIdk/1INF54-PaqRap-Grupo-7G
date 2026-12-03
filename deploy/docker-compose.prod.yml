@@ -50,7 +50,11 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-paqrap}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError}
+      PAQRAP_DATOS_SUBIDOS: /app/datos-subidos
       TZ: America/Lima
+    # Archivos de ventas, bloqueos y mantenimiento subidos desde el visualizador.
+    volumes:
+      - datos-subidos:/app/datos-subidos
     expose:
       - "8080"
     healthcheck:
@@ -88,5 +92,7 @@ services:
 volumes:
   # Datos de PostgreSQL. `docker compose down` NO lo borra; `down -v` SI.
   pgdata:
+  # Archivos del cliente subidos desde el visualizador.
+  datos-subidos:
   caddy-data:
   caddy-config:

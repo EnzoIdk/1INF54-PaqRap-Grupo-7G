@@ -17,6 +17,8 @@ interface CapaUnidadesProps {
   unidadEnfocada: string | null;
   onEnfocar: (codigoUnidad: string | null) => void;
   umbrales: UmbralesSemaforo;
+  /** Minuto simulado: da la cuenta regresiva de cada avería. */
+  minutoActual?: number;
   /** Cursor sobre una unidad: todas las que comparten ese punto y dónde mostrarlas. */
   onSobrevolar?: (codigos: string[], x: number, y: number) => void;
   onDejarDeSobrevolar?: () => void;
@@ -42,6 +44,7 @@ const CapaUnidades = ({
   unidadEnfocada,
   onEnfocar,
   umbrales,
+  minutoActual = 0,
   onSobrevolar,
   onDejarDeSobrevolar,
 }: CapaUnidadesProps) => {
@@ -112,6 +115,11 @@ const CapaUnidades = ({
           >
             {enfocada && <circle cx={cx} cy={cy} r={radio + 6} fill="var(--color-azul-suave)" opacity={0.85} />}
 
+            {/* Avería: halo pulsante del color del tipo, visible de lejos (D10-D12). */}
+            {averia && (
+              <circle cx={cx} cy={cy} r={radio + 9} fill={COLOR_TIPO_AVERIA[averia.tipo]} className="mapa__halo-averia" />
+            )}
+
             <circle
               cx={cx}
               cy={cy}
@@ -119,7 +127,7 @@ const CapaUnidades = ({
               fill={enMantenimiento ? "url(#trama-mantenimiento)" : "var(--color-superficie)"}
               fillOpacity={0.94}
               stroke={enMantenimiento ? "var(--color-texto-tenue)" : colorAnillo}
-              strokeWidth={averia ? 2.8 : 2.2}
+              strokeWidth={averia ? 3.5 : 3}
               strokeDasharray={!averia && nivel === "VACIO" ? "3 2" : undefined}
               className={averia ? "mapa__anillo-averia" : undefined}
             />
@@ -133,10 +141,17 @@ const CapaUnidades = ({
             />
 
             {averia && (
-              <g>
-                <circle cx={cx + radio * 0.8} cy={cy - radio * 0.8} r={6} fill={COLOR_TIPO_AVERIA[averia.tipo]} />
-                <text x={cx + radio * 0.8} y={cy - radio * 0.8 + 3} className="mapa__insignia-averia">
-                  {averia.tipo.replace("TIPO_", "")}
+              <g className="mapa__etiqueta-averia" pointerEvents="none">
+                <rect
+                  x={cx - 34}
+                  y={cy - radio - 24}
+                  width={68}
+                  height={17}
+                  rx={8.5}
+                  fill={COLOR_TIPO_AVERIA[averia.tipo]}
+                />
+                <text x={cx} y={cy - radio - 12.2}>
+                  ⚠ {averia.tipo.replace("TIPO_", "T")} · {restante(averia.minutoFin - minutoActual)}
                 </text>
               </g>
             )}
@@ -161,5 +176,17 @@ const CapaUnidades = ({
     </g>
   );
 };
+
+/** Tiempo que falta para que la unidad vuelva a operar, corto: «1h20», «35m», «1d05h». */
+function restante(minutos: number): string {
+  const total = Math.max(0, Math.ceil(minutos));
+  const dias = Math.floor(total / 1440);
+  const horas = Math.floor((total % 1440) / 60);
+  const resto = total % 60;
+  if (dias > 0) {
+    return `${dias}d${String(horas).padStart(2, "0")}h`;
+  }
+  return horas > 0 ? `${horas}h${String(resto).padStart(2, "0")}` : `${resto}m`;
+}
 
 export default memo(CapaUnidades);

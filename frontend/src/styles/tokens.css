@@ -50,13 +50,14 @@
 
   /* --- Semaforo de almacenes (STD 2.2) --- */
   --color-semaforo-verde: #16a34a;
-  --color-semaforo-ambar: #f59e0b;
+  --color-semaforo-ambar: #d97706;
   --color-semaforo-rojo: #dc2626;
   /* Semaforo + vacio y tipos de averia (rubrica C27, D10-D12). */
-  --color-semaforo-vacio: #94a3b8;
-  --color-averia-1: #f59e0b;
-  --color-averia-2: #ea580c;
-  --color-averia-3: #b91c1c;
+  --color-semaforo-vacio: #64748b;
+  /* Averías en una familia propia (fucsia/morado): no se confunden con el semáforo ni con las rutas. */
+  --color-averia-1: #c026d3;
+  --color-averia-2: #86198f;
+  --color-averia-3: #581c87;
 
   /* Fondos suaves de los mismos colores, para badges y alertas */
   --color-verde-suave: #dcfce7;
@@ -84,6 +85,7 @@
   --color-reticula-mayor: #e3e8ef;
   --color-ruta-recorrida: #9ca3af;
   --color-ruta-retorno: #17db5c;
+  --color-ruta-rescate: #ea580c;
 
   /* --- Tipografia (STD 2.3) --- */
   --fuente-base:
@@ -152,10 +154,10 @@
   --color-semaforo-verde: #22c55e;
   --color-semaforo-ambar: #f59e0b;
   --color-semaforo-rojo: #f87171;
-  --color-semaforo-vacio: #64748b;
-  --color-averia-1: #fbbf24;
-  --color-averia-2: #fb923c;
-  --color-averia-3: #f87171;
+  --color-semaforo-vacio: #94a3b8;
+  --color-averia-1: #d946ef;
+  --color-averia-2: #a21caf;
+  --color-averia-3: #7e22ce;
 
   --color-verde-suave: #11321f;
   --color-ambar-suave: #3a2a0a;
@@ -182,6 +184,7 @@
   --color-reticula-mayor: #2e3a4f;
   --color-ruta-recorrida: #5b6576;
   --color-ruta-retorno: #22c55e;
+  --color-ruta-rescate: #fb923c;
 
   /* --- Sombras y foco --- */
   --sombra-tarjeta: 0 1px 2px rgba(0, 0, 0, 0.45);

@@ -9,6 +9,8 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 # El proceso no necesita privilegios de root dentro del contenedor.
 RUN useradd --system --no-create-home --uid 10001 paqrap
+# Archivos del cliente subidos desde el visualizador (volumen en docker-compose).
+RUN mkdir -p /app/datos-subidos && chown paqrap /app/datos-subidos
 COPY --from=build /app/target/*.jar app.jar
 USER paqrap
 EXPOSE 8080

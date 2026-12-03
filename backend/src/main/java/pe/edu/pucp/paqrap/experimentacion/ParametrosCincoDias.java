@@ -109,7 +109,8 @@ public record ParametrosCincoDias(
     }
 
     public int maximoPedidosPorTurnoEfectivo() {
-        return maximoPedidosPorTurno != null ? maximoPedidosPorTurno : 60;
+        // Sin tope explicito se usan todos los pedidos del turno (B15: datos sin reduccion).
+        return maximoPedidosPorTurno != null ? maximoPedidosPorTurno : 400;
     }
 
     public int minutoInicio() {

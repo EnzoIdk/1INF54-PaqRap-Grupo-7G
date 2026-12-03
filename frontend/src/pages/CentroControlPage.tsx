@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, FileText, Maximize, Minimize, Package, PanelRightClose, PanelRightOpen, Truck, Warehouse } from "lucide-react";
+import { Bell, FileText, Maximize, Package, PanelRightClose, PanelRightOpen, Truck, Warehouse } from "lucide-react";
 import Encabezado from "../components/layout/Encabezado";
 import RelojSimulacion from "../components/comunes/RelojSimulacion";
 import ControlesSimulacion from "../components/comunes/ControlesSimulacion";
@@ -8,6 +8,8 @@ import LineaDeTiempo from "../components/comunes/LineaDeTiempo";
 import Tabs from "../components/comunes/Tabs";
 import Boton from "../components/comunes/Boton";
 import MapaCiudad from "../components/mapa/MapaCiudad";
+import BarraMapaCompleto from "../components/mapa/BarraMapaCompleto";
+import { useMapaCompleto } from "../hooks/useMapaCompleto";
 import LeyendaDesplegable from "../components/mapa/LeyendaDesplegable";
 import FiltrosMapa from "../components/mapa/FiltrosMapa";
 import IndicadoresGlobales from "../components/mapa/IndicadoresGlobales";
@@ -55,7 +57,6 @@ const CentroControlPage = () => {
 
   const [tabOperativa, setTabOperativa] = useState<string>("pedidos");
   const [panelesAbiertos, setPanelesAbiertos] = useState(false);
-  const [pantallaCompleta, setPantallaCompleta] = useState(false);
   const [reporteManual, setReporteManual] = useState<SolicitudReporte | null>(null);
   const [reporteDescartado, setReporteDescartado] = useState<string | null>(null);
   const raizRef = useRef<HTMLDivElement>(null);
@@ -153,6 +154,7 @@ const CentroControlPage = () => {
     minutoActual,
     escenario?.flota ?? [],
     unidadesInmovilizadas,
+    escenario?.almacenes ?? [],
   );
 
   const alertas = useAlertasOperacion({
@@ -241,19 +243,8 @@ const CentroControlPage = () => {
     [setAlmacenEnfocado, abrirPanelEn],
   );
 
-  // Pantalla completa del Centro de Control: el mapa ocupa todo el monitor.
-  useEffect(() => {
-    const alCambiar = () => setPantallaCompleta(document.fullscreenElement === raizRef.current);
-    document.addEventListener("fullscreenchange", alCambiar);
-    return () => document.removeEventListener("fullscreenchange", alCambiar);
-  }, []);
-  const alternarPantallaCompleta = () => {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void raizRef.current?.requestFullscreen?.().catch(() => undefined);
-    }
-  };
+  // Vista de mapa completo: sin cabecera, barras, paneles ni menú lateral.
+  const { activo: mapaCompleto, alternar: alternarMapaCompleto } = useMapaCompleto();
 
   // Reporte de la última planificación estable (rúbrica G08-G10).
   const claveEjecucion = escenario
@@ -297,7 +288,8 @@ const CentroControlPage = () => {
   const contexto = tiempoReal ? `Operación día a día · hora de Lima · ${contextoBase}` : contextoBase;
 
   return (
-    <div className="centro-control" ref={raizRef}>
+    <div className={`centro-control ${mapaCompleto ? "centro-control--mapa-completo" : ""}`} ref={raizRef}>
+      {!mapaCompleto && (
       <Encabezado
         titulo="Centro de Control"
         contexto={contexto}
@@ -323,6 +315,7 @@ const CentroControlPage = () => {
           />
         }
       />
+      )}
 
       {!escenario ? (
         <div className="centro-control__sin-plan">
@@ -338,6 +331,7 @@ const CentroControlPage = () => {
       ) : (
         <div className="centro-control__cuerpo">
           <section className="centro-control__columna-mapa">
+            {!mapaCompleto && (
             <div className="centro-control__barra">
               {ejecuciones.length > 1 && (
                 <Tabs
@@ -372,17 +366,17 @@ const CentroControlPage = () => {
                 <button
                   type="button"
                   className="centro-control__boton-vista"
-                  aria-pressed={pantallaCompleta}
-                  title={pantallaCompleta ? "Salir de pantalla completa (Esc)" : "Ver el mapa en pantalla completa"}
-                  onClick={alternarPantallaCompleta}
+                  title="Ver solo el mapa, a pantalla completa (Esc para salir)"
+                  onClick={alternarMapaCompleto}
                 >
-                  {pantallaCompleta ? <Minimize size={15} aria-hidden /> : <Maximize size={15} aria-hidden />}
-                  {pantallaCompleta ? "Salir" : "Pantalla completa"}
+                  <Maximize size={15} aria-hidden />
+                  Mapa completo
                 </button>
               </div>
             </div>
+            )}
 
-            {esColapsoAlcanzado && (
+            {esColapsoAlcanzado && !mapaCompleto && (
               <div className="centro-control__alerta-colapso" role="alert">
                 <div className="alerta-colapso__cabecera">
                   <div className="alerta-colapso__titular">
@@ -406,6 +400,7 @@ const CentroControlPage = () => {
                 unidades={unidadesEnMapa}
                 pedidos={pedidos}
                 averias={averiasActivas}
+                eventosAveria={ejecucion?.eventosAveria}
                 unidadesEnMantenimiento={unidadesEnMantenimientoVigentes}
                 unidadEnfocada={unidadEnfocada}
                 onEnfocar={enfocarDesdeMapa}
@@ -415,6 +410,16 @@ const CentroControlPage = () => {
                 umbralAmbarPorcentaje={umbralAmbarPorcentaje}
                 umbralRojoPorcentaje={umbralRojoPorcentaje}
               >
+                {mapaCompleto && (
+                  <BarraMapaCompleto
+                    onSalir={alternarMapaCompleto}
+                    minutoActual={minutoActual}
+                    anio={escenario.anio}
+                    mes={escenario.mes}
+                    reproduciendo={reproduciendo}
+                    onAlternarReproduccion={alternarReproduccion}
+                  />
+                )}
                 {/* Columna derecha: filtros y leyenda, indicadores globales y avisos de entregas. */}
                 <div className="mapa__lateral">
                   <div className="mapa__herramientas">
@@ -428,6 +433,7 @@ const CentroControlPage = () => {
             </div>
           </section>
 
+          {!mapaCompleto && (
           <aside
             className={`centro-control__paneles ${panelesAbiertos ? "" : "centro-control__paneles--contraidos"}`}
             aria-label="Paneles de monitoreo"
@@ -529,6 +535,7 @@ const CentroControlPage = () => {
               </div>
             )}
           </aside>
+          )}
         </div>
       )}
 

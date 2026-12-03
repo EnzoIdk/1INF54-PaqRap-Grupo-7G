@@ -103,7 +103,9 @@ export function useExperimentacion() {
     async (algoritmo?: AlgoritmoSolicitado) => {
       const configuracion = configuracionDiaADia(useSimulacionStore.getState().conjuntos);
       if (!configuracion) {
-        registrarError("No hay archivos de ventas cargados para operar día a día.");
+        registrarError(
+          "No hay archivos de ventas cargados para operar día a día. Súbalos en Configuración → Archivos del cliente.",
+        );
         return null;
       }
       iniciarCarga();
@@ -188,7 +190,7 @@ export function useExperimentacion() {
 }
 
 /** Tope de pedidos del turno en el modo día a día. */
-const MAXIMO_PEDIDOS_DIA_A_DIA = 200;
+const MAXIMO_PEDIDOS_DIA_A_DIA = 400;
 
 /**
  * Archivo de ventas y turno que corresponden a la hora real de Lima. Si el

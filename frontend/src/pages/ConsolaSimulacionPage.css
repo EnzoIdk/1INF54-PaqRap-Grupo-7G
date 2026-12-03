@@ -192,3 +192,20 @@
   font-family: var(--fuente-mono);
   font-weight: 600;
 }
+
+/* La solución se entrega sin datos: aviso para subir ventas y bloqueos. */
+.consola__sin-datos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background-color: var(--color-ambar-suave);
+  border-left: 4px solid var(--color-semaforo-ambar);
+  border-radius: 6px;
+  color: var(--color-texto);
+  font-size: 12.5px;
+}
+
+.consola__sin-datos span {
+  flex: 1;
+}

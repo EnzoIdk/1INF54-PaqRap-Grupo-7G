@@ -156,13 +156,23 @@ aplica con un solo comando:
 bash deploy/scripts/desplegar.sh
 ```
 
+Los archivos que un administrador sube desde Configuración se guardan en el volumen
+`datos-subidos` y también sobreviven a cada despliegue.
+
 La guía completa —preparación del servidor en AWS o en la VM de la PUCP, HTTPS, respaldos,
 migraciones y qué tener en cuenta con 2 GB de RAM— está en [`deploy/README.md`](deploy/README.md).
 
 ## Archivos de datos del cliente
 
-`backend/src/main/resources/datos` contiene los tres juegos de datos, que los
-lectores de `carga` reconocen por el nombre del archivo:
+**La solución entregada y desplegada no trae la data histórica/proyectada ni los
+bloqueos** (indicaciones del curso): se suben en el sistema desplegado, en
+*Configuración → Archivos del cliente* (un ADMIN puede elegir varios archivos a la vez).
+Solo el plan de mantenimiento preventivo viene incluido en `backend/src/main/resources/datos`.
+
+Los archivos del cliente viven en `datos-cliente/` (raíz del repositorio) únicamente
+para desarrollar y probar: el perfil `local` los lee de ahí, y `git archive` los
+excluye de la entrega (`.gitattributes`). Los lectores de `carga` los reconocen por
+el nombre:
 
 | Patrón | Registro | Contenido |
 |---|---|---|
@@ -170,8 +180,12 @@ lectores de `carga` reconocen por el nombre del archivo:
 | `bloqueo.aamm.txt` | `##d##h##m-##d##h##m:x1,y1,x2,y2,...` | Calles cerradas y su periodo de vigencia |
 | `mant.preventivo.MM.MM.txt` | `aaaammdd:TTNN` | Plan bimensual de mantenimiento preventivo |
 
-La prueba `LectoresDatosIT` recorre los 73 archivos y exige que no se rechace
-ningún registro.
+La prueba `LectoresDatosIT` recorre todos los archivos y exige que no se rechace
+ningún registro. Para armar el zip de una entrega final sin datos:
+
+```bash
+bash deploy/scripts/empaquetar-entrega.sh 04
+```
 
 ```bash
 cd backend && mvn test

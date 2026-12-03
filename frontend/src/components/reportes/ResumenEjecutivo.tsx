@@ -39,7 +39,10 @@ const ResumenEjecutivo = ({ escenario, ejecuciones }: ResumenEjecutivoProps) => 
   const [algoritmo, setAlgoritmo] = useState(ejecuciones[0]?.algoritmo ?? "");
   const ejecucion = ejecuciones.find((candidata) => candidata.algoritmo === algoritmo) ?? ejecuciones[0];
 
-  const hallazgos = useMemo(() => (ejecucion ? generarHallazgos(ejecucion) : []), [ejecucion]);
+  const hallazgos = useMemo(
+    () => (ejecucion ? generarHallazgos(ejecucion, escenario.flota) : []),
+    [ejecucion, escenario.flota],
+  );
   const tramos = useMemo(
     () => (ejecucion ? evolucionOperacion(ejecucion, escenario.minutoInicio, escenario.minutoFin) : []),
     [ejecucion, escenario.minutoInicio, escenario.minutoFin],

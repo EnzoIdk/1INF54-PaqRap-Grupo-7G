@@ -33,7 +33,8 @@ const PARAMETROS_INICIALES: ParametrosEjecucion = {
   segundoDeInicio: 0,
   horaPersonalizada: false,
   ventanaHoras: 12,
-  maximoPedidos: 60,
+  // Por defecto, todos los pedidos de la ventana: los datos del cliente sin reducción (rúbrica B15).
+  maximoPedidos: 400,
   algoritmo: "IACO",
   semilla: null,
   cantidadAutos: null,
@@ -49,7 +50,7 @@ const PARAMETROS_5D_INICIALES: ParametrosCincoDias = {
   minutoDeInicio: 0,
   segundoDeInicio: 0,
   horaPersonalizada: false,
-  maximoPedidosPorTurno: 60,
+  maximoPedidosPorTurno: 400,
   algoritmo: "IACO",
   semilla: null,
   cantidadAutos: null,
@@ -65,7 +66,7 @@ const PARAMETROS_COLAPSO_INICIALES: ParametrosColapso = {
   minutoDeInicio: 0,
   segundoDeInicio: 0,
   horaPersonalizada: false,
-  maximoPedidosPorTurno: 60,
+  maximoPedidosPorTurno: 400,
   algoritmo: "IACO",
   semilla: null,
   cantidadAutos: null,
@@ -89,9 +90,15 @@ interface SimulacionState {
   nivelesVisibles: NivelSemaforo[];
   // --- Almacen seleccionado en el mapa o en el panel (rubrica F05) ---
   almacenEnfocado: string | null;
+  /** Dibuja tambien las rutas que aun no salen (por defecto solo las que estan en curso). */
+  mostrarRutasProgramadas: boolean;
+  /** Vista del mapa a tamaño completo: oculta cabecera, barras y paneles. */
+  mapaCompleto: boolean;
 
   // --- Catalogo y parametros de entrada ---
   conjuntos: ConjuntoDatos[];
+  /** El catálogo ya respondió (aunque venga vacío: la solución desplegada no trae datos). */
+  catalogoCargado: boolean;
   parametros: ParametrosEjecucion;
   parametros5D: ParametrosCincoDias;
   parametrosColapso: ParametrosColapso;
@@ -141,6 +148,8 @@ interface SimulacionState {
   setParametrosVigentes: (parametros: ParametrosVigentes) => void;
   alternarTipoVisible: (tipo: TipoUnidad) => void;
   alternarNivelVisible: (nivel: NivelSemaforo) => void;
+  alternarRutasProgramadas: () => void;
+  setMapaCompleto: (mapaCompleto: boolean) => void;
   setAlmacenEnfocado: (codigoAlmacen: string | null) => void;
   setConjuntos: (conjuntos: ConjuntoDatos[]) => void;
   actualizarParametros: (cambios: Partial<ParametrosEjecucion>) => void;
@@ -185,7 +194,10 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
   tiposVisibles: ["AUTO", "MOTO", "BICICLETA"],
   nivelesVisibles: [...NIVELES_SEMAFORO],
   almacenEnfocado: null,
+  mostrarRutasProgramadas: false,
+  mapaCompleto: false,
   conjuntos: [],
+  catalogoCargado: false,
   parametros: PARAMETROS_INICIALES,
   parametros5D: PARAMETROS_5D_INICIALES,
   parametrosColapso: PARAMETROS_COLAPSO_INICIALES,
@@ -357,6 +369,8 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
         : [...estado.nivelesVisibles, nivel],
     })),
   setAlmacenEnfocado: (almacenEnfocado) => set({ almacenEnfocado }),
+  alternarRutasProgramadas: () => set((estado) => ({ mostrarRutasProgramadas: !estado.mostrarRutasProgramadas })),
+  setMapaCompleto: (mapaCompleto) => set({ mapaCompleto }),
   alternarTipoVisible: (tipo) =>
     set((estado) => ({
       tiposVisibles: estado.tiposVisibles.includes(tipo)
@@ -378,6 +392,7 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
         : archivoPorDefecto;
       return {
         conjuntos,
+        catalogoCargado: true,
         parametros: { ...estado.parametros, archivoVentas: arch1D },
         parametros5D: { ...estado.parametros5D, archivoVentas: arch5D },
         parametrosColapso: { ...estado.parametrosColapso, archivoVentas: archColapso },

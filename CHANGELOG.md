@@ -4,6 +4,58 @@ Registro de las versiones entregadas del proyecto PaqRap, conforme a la sección
 
 ## [Unreleased]
 
+### Changed (indicaciones de Software en Vivo)
+- La solución entregada y desplegada ya no trae la data histórica/proyectada ni los bloqueos:
+  los 60 archivos de ventas y los 36 de bloqueos pasan a `datos-cliente/` (solo para
+  desarrollo y pruebas, excluidos del zip por `.gitattributes`) y se suben en el sistema
+  desplegado. La carga admite varios archivos a la vez y detecta el tipo por el nombre; la
+  Consola avisa cuando todavía no hay datos.
+- Sin reducción de registros por defecto (rúbrica B15): el tope por turno de 5 días y colapso,
+  y el de 1 día, pasan de 60 a 400 (el máximo admitido).
+- `deploy/scripts/empaquetar-entrega.sh NN` arma `sol.final.vNN.zip` desde el último commit y
+  verifica que no incluya ventas ni bloqueos.
+
+### Fixed (observaciones del docente, diciembre 2026)
+- **Averías en todos los escenarios.** Antes, en 5 días y hasta el colapso la avería no tenía
+  ningún efecto (la unidad seguía repartiendo) y en 1 día la unidad ni siquiera salía. Ahora
+  `GestorAverias` aplica cada avería en su minuto, igual en 1 día, 5 días, colapso y (en el
+  navegador) en la operación en tiempo real: si la unidad está en ruta se detiene en el nodo
+  donde falló y conserva lo ya entregado; sus rutas durante la avería se cancelan; sus pedidos
+  se replanifican con el mismo algoritmo desde ese minuto, empezando por el más crítico; en
+  T2/T3 la unidad pasa al almacén central tras un máximo de 4 h en el lugar (Q&A del cliente),
+  y una avería que cruza turnos (T2) o dura días (T3) la mantiene fuera en los turnos
+  siguientes. Prueba: `AveriasIT`.
+- Las rutas aparecen en el mapa recién cuando su unidad sale del almacén y se desvanecen al
+  terminar; las programadas se pueden mostrar desde Filtros. La unidad seleccionada adelanta su
+  próxima ruta.
+- Los pedidos aparecen recién cuando se registran, y los entregados se retiran del mapa dos
+  horas después de su entrega.
+- **Pedidos descartados con los datos nuevos.** Los archivos de ventas actualizados traen
+  cantidades de 1 a 25, pero el lector solo aceptaba hasta 10: se descartaba en silencio el 60 %
+  de los pedidos (299 112 de 499 976). Ahora acepta el rango del formato (`qq`, hasta 99) y un
+  pedido que no cabe en la unidad más grande (24) se entrega en partes (`P-0001/1`, `P-0001/2`),
+  como permite el Q&A; lo mismo con los pedidos registrados por el usuario.
+
+### Added
+- Averías más notorias: halo pulsante, etiqueta «⚠ T2 · 1h20» con el tipo y la cuenta
+  regresiva, marca del lugar donde quedó la unidad, ruta de rescate en naranja discontinuo,
+  alerta con el lugar, los pedidos replanificados, a qué unidades y cuándo vuelve a operar, y
+  colores propios por tipo (familia fucsia/morado) que no se confunden con el semáforo.
+- Vista de mapa completo: oculta cabecera, línea de tiempo, paneles y menú lateral; solo
+  quedan el mapa y un botón flotante para salir (o Esc), con reproducción y reloj mínimos.
+- Carga de archivos del cliente (Configuración → Archivos del cliente): un ADMIN sube ventas,
+  bloqueos o mantenimiento; el backend lo lee con el mismo lector del planificador, rechaza
+  nombres fuera de convención o archivos sin líneas válidas, informa líneas aceptadas y
+  rechazadas, y el mes queda disponible en la Consola sin redesplegar. Se guardan en el
+  volumen `datos-subidos`.
+- Uso de la flota por tipo en Analytics y en el panel de Flota: explica, con los parámetros
+  vigentes, por qué un tipo (las bicicletas) sale poco o nada.
+
+### Changed
+- Más contraste en la semaforización: anillo grueso del color del semáforo alrededor de cada
+  almacén intermedio y pastilla con su stock; anillos de ocupación más gruesos; ámbar y vacío
+  más intensos en el tema claro.
+
 ### Security
 - Límite de intentos en el inicio de sesión: 5 fallos por usuario o 20 por IP en 15 minutos
   bloquean el acceso 15 minutos (`429` con `Retry-After`); antes del bloqueo el mensaje dice

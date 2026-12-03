@@ -78,6 +78,7 @@ function validarAveria(codigoUnidad: string, hora: number): ErroresAveria {
  */
 const ConsolaSimulacionPage = () => {
   const navegar = useNavigate();
+  const catalogoCargado = useSimulacionStore((estado) => estado.catalogoCargado);
   const {
     conjuntos,
     parametros,
@@ -289,6 +290,20 @@ const ConsolaSimulacionPage = () => {
           </div>
         )}
 
+        {catalogoCargado && conjuntos.length === 0 && (
+          <div className="consola__sin-datos" role="status">
+            <TriangleAlert size={16} aria-hidden />
+            <span>
+              Todavía no hay archivos de ventas en el sistema. La solución se entrega sin datos históricos ni bloqueos:
+              súbalos en <strong>Configuración → Archivos del cliente</strong> (ventas, bloqueos y mantenimiento) y
+              aparecerán aquí.
+            </span>
+            <Boton variante="secundario" onClick={() => navegar("/configuracion")}>
+              Ir a cargar archivos
+            </Boton>
+          </div>
+        )}
+
         {modoEfectivo === "1D" ? (
           /* ======================================================== 1 DÍA */
           <>
@@ -312,7 +327,7 @@ const ConsolaSimulacionPage = () => {
                     valor: conjunto.archivoVentas,
                     etiqueta: `${MESES[conjunto.mes - 1]} ${conjunto.anio} · ${conjunto.archivoVentas}`,
                   }))}
-                  ayuda={conjuntos.length === 0 ? "Cargando el catálogo del backend…" : undefined}
+                  ayuda={conjuntos.length === 0 ? (catalogoCargado ? "Sin archivos de ventas cargados" : "Cargando el catálogo del backend…") : undefined}
                 />
 
                 <CampoTexto
@@ -543,7 +558,7 @@ const ConsolaSimulacionPage = () => {
                     valor: conjunto.archivoVentas,
                     etiqueta: `${MESES[conjunto.mes - 1]} ${conjunto.anio} · ${conjunto.archivoVentas}`,
                   }))}
-                  ayuda={conjuntos.length === 0 ? "Cargando el catálogo del backend…" : undefined}
+                  ayuda={conjuntos.length === 0 ? (catalogoCargado ? "Sin archivos de ventas cargados" : "Cargando el catálogo del backend…") : undefined}
                 />
 
                 <CampoTexto
@@ -793,7 +808,7 @@ const ConsolaSimulacionPage = () => {
                     valor: conjunto.archivoVentas,
                     etiqueta: `${MESES[conjunto.mes - 1]} ${conjunto.anio} · ${conjunto.archivoVentas}`,
                   }))}
-                  ayuda={conjuntos.length === 0 ? "Cargando el catálogo del backend…" : undefined}
+                  ayuda={conjuntos.length === 0 ? (catalogoCargado ? "Sin archivos de ventas cargados" : "Cargando el catálogo del backend…") : undefined}
                 />
 
                 <CampoTexto

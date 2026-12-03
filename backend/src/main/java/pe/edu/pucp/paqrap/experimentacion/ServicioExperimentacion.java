@@ -8,6 +8,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +60,7 @@ public class ServicioExperimentacion {
     private final EvaluadorCosto evaluadorCosto;
     private final GeneradorAleatorio generadorAleatorio;
     private final ParametrosOperacion parametrosOperacion;
+    private final GestorAverias gestorAverias;
 
     public ServicioExperimentacion(CatalogoDatos catalogoDatos,
                                    CargadorEscenario cargadorEscenario,
@@ -66,7 +68,8 @@ public class ServicioExperimentacion {
                                    PlanificadorAgaEsTw planificadorAgaEsTw,
                                    EvaluadorCosto evaluadorCosto,
                                    GeneradorAleatorio generadorAleatorio,
-                                   ParametrosOperacion parametrosOperacion) {
+                                   ParametrosOperacion parametrosOperacion,
+                                   GestorAverias gestorAverias) {
         this.catalogoDatos = catalogoDatos;
         this.cargadorEscenario = cargadorEscenario;
         this.planificadorIACO = planificadorIACO;
@@ -74,6 +77,7 @@ public class ServicioExperimentacion {
         this.evaluadorCosto = evaluadorCosto;
         this.generadorAleatorio = generadorAleatorio;
         this.parametrosOperacion = parametrosOperacion;
+        this.gestorAverias = gestorAverias;
     }
 
     /** Valores vigentes de los almacenes: un administrador puede cambiarlos en caliente. */
@@ -90,22 +94,23 @@ public class ServicioExperimentacion {
         long semilla = parametros.semilla() != null
                 ? parametros.semilla() : generadorAleatorio.getSemillaPorDefecto();
 
+        // El plan no conoce las averias de antemano: se aplican en el minuto en que ocurren.
         ContextoPlanificacion contexto = ContextoPlanificacion.crear(
                 escenario.pedidosDelTurno(),
                 escenario.flota(),
                 escenario.almacenes(),
                 escenario.bloqueosVigentes(),
-                escenario.averias(),
+                List.of(),
                 escenario.minutoInicio());
 
         List<ExperimentacionResponse.EjecucionDto> ejecuciones = new ArrayList<>();
         String algoritmo = parametros.algoritmoSolicitado();
 
         if (algoritmo.equals("IACO") || algoritmo.equals("AMBOS")) {
-            ejecuciones.add(aEjecucionDto(planificadorIACO.ejecutar(contexto, semilla), escenario));
+            ejecuciones.add(ejecutarTurnoConAverias(planificadorIACO::ejecutar, contexto, escenario, semilla));
         }
         if (algoritmo.equals("AGAESTW") || algoritmo.equals("AMBOS")) {
-            ejecuciones.add(aEjecucionDto(planificadorAgaEsTw.ejecutar(contexto, semilla), escenario));
+            ejecuciones.add(ejecutarTurnoConAverias(planificadorAgaEsTw::ejecutar, contexto, escenario, semilla));
         }
         if (ejecuciones.isEmpty()) {
             throw new IllegalArgumentException("Algoritmo no reconocido: " + algoritmo);
@@ -205,6 +210,8 @@ public class ServicioExperimentacion {
         // Minuto en que cada unidad vuelve de su ultima ruta: una salida postergada
         // hasta el registro de sus pedidos puede pasar al turno siguiente.
         Map<String, Integer> libreDesdePorUnidad = new HashMap<>();
+        List<GestorAverias.EventoAveria> eventosAveria = new ArrayList<>();
+        BiFunction<ContextoPlanificacion, Long, PlanRutas> planificar = funcionDePlanificacion(planificador);
 
         for (int s = 0; s < numTurnos; s++) {
             int turnoInicio = minutoInicio + s * duracionTurno;
@@ -265,6 +272,8 @@ public class ServicioExperimentacion {
                 }
             }
             cargadorEscenario.aplicarMantenimiento(flotaTurno, mantenimientos, escenario.conjunto().mes(), diaActual, turnoInicio);
+            // Una unidad que sigue averiada al empezar el turno (T2 que cruza turnos, T3 de dos dias) no sale.
+            registrarAveriasVigentes(flotaTurno, escenario.averias(), turnoInicio);
 
             // Averias inyectadas para este turno
             List<Averia> averiasTurno = escenario.averias().stream()
@@ -284,7 +293,7 @@ public class ServicioExperimentacion {
                     .toList();
 
             ContextoPlanificacion contextoTurno = ContextoPlanificacion.crear(
-                    pedidosParaTurno, flotaTurno, almacenesTurno, bloqueosTurno, averiasTurno, turnoInicio);
+                    pedidosParaTurno, flotaTurno, almacenesTurno, bloqueosTurno, List.of(), turnoInicio);
 
             long semillaTurno = semillaBase + s * 37L;
             PlanRutas planTurno;
@@ -323,6 +332,42 @@ public class ServicioExperimentacion {
                 libreDesdePorUnidad.put(ruta.getUnidadTransporte().getCodigo(), ruta.getMinutoFin());
             }
 
+            // Averias del turno: la unidad se detiene donde falla y sus pedidos se replanifican al instante.
+            if (!averiasTurno.isEmpty()) {
+                List<Almacen> almacenesAhora = List.of(almCentral,
+                        new Almacen("ALM-NOROESTE", TipoAlmacen.INTERMEDIO, almacenesBase.get(1).getUbicacion(), stockNO),
+                        new Almacen("ALM-ESTE", TipoAlmacen.INTERMEDIO, almacenesBase.get(2).getUbicacion(), stockEste));
+                GestorAverias.Resultado resultadoAverias = gestorAverias.aplicar(
+                        todasLasRutas, averiasTurno, escenario.averias(),
+                        entornoMultiturno(parametros.cantidadAutos(), parametros.cantidadMotos(), parametros.cantidadBicicletas(),
+                                ubicacionCentral, mantenimientos, escenario.conjunto().mes(), almacenesAhora, bloqueosDelMes, almCentral),
+                        planificar, semillaTurno);
+                eventosAveria.addAll(resultadoAverias.eventos());
+                duracionComputoTotalMs += resultadoAverias.duracionComputoMs();
+                multasTotales += resultadoAverias.multas();
+                for (Ruta rescate : resultadoAverias.rutasRescate()) {
+                    if ("ALM-NOROESTE".equals(rescate.getAlmacenOrigen().getCodigo())) {
+                        stockNO = Math.max(0, stockNO - rescate.getCargaTotal());
+                    } else if ("ALM-ESTE".equals(rescate.getAlmacenOrigen().getCodigo())) {
+                        stockEste = Math.max(0, stockEste - rescate.getCargaTotal());
+                    }
+                }
+                for (Pedido sinRescate : resultadoAverias.pedidosSinRescate()) {
+                    if (sinRescate.getMinutoLimiteEntrega() > turnoFin + 60) {
+                        // Aun hay tiempo: el turno siguiente lo vuelve a intentar.
+                        if (!pedidosPendientes.contains(sinRescate)) {
+                            pedidosPendientes.add(sinRescate);
+                        }
+                    } else if (!pedidosNoAsignados.contains(sinRescate)) {
+                        pedidosNoAsignados.add(sinRescate);
+                        riesgosDeColapso.add(String.format(
+                                "Riesgo colapso: Pedido %s quedó sin unidad de rescate tras una avería (plazo %d h)",
+                                sinRescate.getCodigo(), sinRescate.getPlazoHoras()));
+                    }
+                }
+                recalcularEstadoFlota(todasLasRutas, almacenActualPorUnidad, libreDesdePorUnidad);
+            }
+
             // Los pedidos no asignados en este turno se evaluan:
             for (Pedido noAsignado : planTurno.getPedidosNoAsignados()) {
                 if (noAsignado.getMinutoLimiteEntrega() <= turnoFin + 60) {
@@ -356,6 +401,14 @@ public class ServicioExperimentacion {
                 .count();
         int pedidosEnEspera = pedidosNoAsignados.size() - pedidosVencidos;
 
+        // Las averias interrumpen y agregan rutas: las metricas se calculan sobre el plan final.
+        distanciaTotalKm = todasLasRutas.stream().mapToDouble(Ruta::getDistanciaKm).sum();
+        costoOperativoTotal = todasLasRutas.stream().mapToDouble(evaluadorCosto::calcularCostoOperativo).sum();
+        entregasFueraDePlazoTotales = todasLasRutas.stream().mapToLong(Ruta::contarParadasFueraDePlazo).sum();
+        codigosAtendidos.clear();
+        todasLasRutas.forEach(ruta -> ruta.getParadas().forEach(parada -> codigosAtendidos.add(parada.getPedido().getCodigo())));
+        pedidosNoAsignados.removeIf(pedido -> codigosAtendidos.contains(pedido.getCodigo()));
+
         double fitness = 1.0 / (1.0 + costoOperativoTotal + multasTotales);
         int unidadesConRuta = (int) todasLasRutas.stream()
                 .map(r -> r.getUnidadTransporte().getCodigo())
@@ -386,7 +439,9 @@ public class ServicioExperimentacion {
                 metricas,
                 rutasDto,
                 pedidosNoAsignados.stream().map(p -> aPedidoPendienteDto(p, minutoFinHorizonte)).toList(),
-                riesgosDeColapso);
+                riesgosDeColapso,
+                false, null, null, null,
+                eventosAveria.stream().map(this::aEventoAveriaDto).toList());
     }
 
     public ExperimentacionResponse ejecutarColapso(ParametrosColapso parametros) {
@@ -498,6 +553,8 @@ public class ServicioExperimentacion {
         // Minuto en que cada unidad vuelve de su ultima ruta: una salida postergada
         // hasta el registro de sus pedidos puede pasar al turno siguiente.
         Map<String, Integer> libreDesdePorUnidad = new HashMap<>();
+        List<GestorAverias.EventoAveria> eventosAveria = new ArrayList<>();
+        BiFunction<ContextoPlanificacion, Long, PlanRutas> planificar = funcionDePlanificacion(planificador);
 
         for (int s = 0; s < maxTurnos; s++) {
             int turnoInicio = minutoInicio + s * duracionTurno;
@@ -573,6 +630,8 @@ public class ServicioExperimentacion {
                 }
             }
             cargadorEscenario.aplicarMantenimiento(flotaTurno, mantenimientos, escenario.conjunto().mes(), diaActual, turnoInicio);
+            // Una unidad que sigue averiada al empezar el turno (T2 que cruza turnos, T3 de dos dias) no sale.
+            registrarAveriasVigentes(flotaTurno, escenario.averias(), turnoInicio);
 
             // Averias inyectadas para este turno
             List<Averia> averiasTurno = escenario.averias().stream()
@@ -592,7 +651,7 @@ public class ServicioExperimentacion {
                     .toList();
 
             ContextoPlanificacion contextoTurno = ContextoPlanificacion.crear(
-                    pedidosParaTurno, flotaTurno, almacenesTurno, bloqueosTurno, averiasTurno, turnoInicio);
+                    pedidosParaTurno, flotaTurno, almacenesTurno, bloqueosTurno, List.of(), turnoInicio);
 
             long semillaTurno = semillaBase + s * 37L;
             PlanRutas planTurno;
@@ -645,6 +704,61 @@ public class ServicioExperimentacion {
                 libreDesdePorUnidad.put(ruta.getUnidadTransporte().getCodigo(), ruta.getMinutoFin());
             }
 
+            // Averias del turno: la unidad se detiene donde falla y sus pedidos se replanifican al instante.
+            if (!averiasTurno.isEmpty()) {
+                List<Almacen> almacenesAhora = List.of(almCentral,
+                        new Almacen("ALM-NOROESTE", TipoAlmacen.INTERMEDIO, almacenesBase.get(1).getUbicacion(), stockNO),
+                        new Almacen("ALM-ESTE", TipoAlmacen.INTERMEDIO, almacenesBase.get(2).getUbicacion(), stockEste));
+                GestorAverias.Resultado resultadoAverias = gestorAverias.aplicar(
+                        todasLasRutas, averiasTurno, escenario.averias(),
+                        entornoMultiturno(parametros.cantidadAutos(), parametros.cantidadMotos(), parametros.cantidadBicicletas(),
+                                ubicacionCentral, mantenimientos, escenario.conjunto().mes(), almacenesAhora, bloqueosDelMes, almCentral),
+                        planificar, semillaTurno);
+                eventosAveria.addAll(resultadoAverias.eventos());
+                duracionComputoTotalMs += resultadoAverias.duracionComputoMs();
+                multasTotales += resultadoAverias.multas();
+                for (Ruta rescate : resultadoAverias.rutasRescate()) {
+                    if ("ALM-NOROESTE".equals(rescate.getAlmacenOrigen().getCodigo())) {
+                        stockNO = Math.max(0, stockNO - rescate.getCargaTotal());
+                    } else if ("ALM-ESTE".equals(rescate.getAlmacenOrigen().getCodigo())) {
+                        stockEste = Math.max(0, stockEste - rescate.getCargaTotal());
+                    }
+                    for (ParadaRuta parada : rescate.getParadas()) {
+                        if (!colapsado && !parada.cumplePlazo()) {
+                            colapsado = true;
+                            minutoColapso = parada.getMinutoLlegada();
+                            motivoColapso = String.format(
+                                    "Tras una avería, el pedido %s reasignado a la unidad %s llega el %s, excediendo su plazo de %d horas.",
+                                    parada.getPedido().getCodigo(), rescate.getUnidadTransporte().getCodigo(),
+                                    formatearMinutoAFechaHora(minutoColapso, escenario.conjunto().anio(), escenario.conjunto().mes()),
+                                    parada.getPedido().getPlazoHoras());
+                            riesgosDeColapso.add(motivoColapso);
+                        }
+                    }
+                }
+                for (Pedido sinRescate : resultadoAverias.pedidosSinRescate()) {
+                    if (sinRescate.getMinutoLimiteEntrega() > turnoFin + 60) {
+                        if (!pedidosPendientes.contains(sinRescate)) {
+                            pedidosPendientes.add(sinRescate);
+                        }
+                        continue;
+                    }
+                    if (!pedidosNoAsignados.contains(sinRescate)) {
+                        pedidosNoAsignados.add(sinRescate);
+                    }
+                    if (!colapsado) {
+                        colapsado = true;
+                        minutoColapso = sinRescate.getMinutoLimiteEntrega();
+                        motivoColapso = String.format(
+                                "Avería sin capacidad de rescate: el pedido %s quedó sin unidad disponible y su plazo de %d h vence el %s.",
+                                sinRescate.getCodigo(), sinRescate.getPlazoHoras(),
+                                formatearMinutoAFechaHora(minutoColapso, escenario.conjunto().anio(), escenario.conjunto().mes()));
+                        riesgosDeColapso.add(motivoColapso);
+                    }
+                }
+                recalcularEstadoFlota(todasLasRutas, almacenActualPorUnidad, libreDesdePorUnidad);
+            }
+
             // 3. Verificacion post-turno: pedidos no asignados cuyo plazo expira antes o al inicio del proximo turno
             for (Pedido noAsignado : planTurno.getPedidosNoAsignados()) {
                 if (noAsignado.getMinutoLimiteEntrega() <= turnoFin + 60) {
@@ -682,6 +796,14 @@ public class ServicioExperimentacion {
                 .count();
         int pedidosEnEspera = pedidosNoAsignados.size() - pedidosVencidos;
 
+        // Las averias interrumpen y agregan rutas: las metricas se calculan sobre el plan final.
+        distanciaTotalKm = todasLasRutas.stream().mapToDouble(Ruta::getDistanciaKm).sum();
+        costoOperativoTotal = todasLasRutas.stream().mapToDouble(evaluadorCosto::calcularCostoOperativo).sum();
+        entregasFueraDePlazoTotales = todasLasRutas.stream().mapToLong(Ruta::contarParadasFueraDePlazo).sum();
+        codigosAtendidos.clear();
+        todasLasRutas.forEach(ruta -> ruta.getParadas().forEach(parada -> codigosAtendidos.add(parada.getPedido().getCodigo())));
+        pedidosNoAsignados.removeIf(pedido -> codigosAtendidos.contains(pedido.getCodigo()));
+
         double fitness = 1.0 / (1.0 + costoOperativoTotal + multasTotales);
         int unidadesConRuta = (int) todasLasRutas.stream()
                 .map(r -> r.getUnidadTransporte().getCodigo())
@@ -716,7 +838,8 @@ public class ServicioExperimentacion {
                 colapsado,
                 minutoColapso,
                 fechaHoraColapso,
-                motivoColapso);
+                motivoColapso,
+                eventosAveria.stream().map(this::aEventoAveriaDto).toList());
     }
 
     private String formatearFechaHoraColapso(int minutoSimulacion, int anio, int mes) {
@@ -915,7 +1038,14 @@ public class ServicioExperimentacion {
                 ruta.getParadas().stream().map(this::aParadaDto).toList(),
                 ruta.getMinutoInicioAlimentacion(),
                 ruta.getMinutoFinAlimentacion(),
-                ruta.isAlimentacionDentroDeVentana());
+                ruta.isAlimentacionDentroDeVentana(),
+                ruta.isInterrumpidaPorAveria()
+                        ? new ExperimentacionResponse.AveriaRutaDto(
+                                ruta.getAveria().name(), ruta.getMinutoAveria(), ruta.getMinutoDisponibleTrasAveria(),
+                                ruta.getAlmacenTraslado() != null ? ruta.getAlmacenTraslado().getCodigo() : null,
+                                ruta.getMinutoTraslado())
+                        : null,
+                ruta.isRescate());
     }
 
     private ExperimentacionResponse.ParadaDto aParadaDto(ParadaRuta parada) {
@@ -934,6 +1064,194 @@ public class ServicioExperimentacion {
                 parada.cumplePlazo(),
                 parada.getHolguraMinutos(),
                 parada.isReasignada());
+    }
+
+    // ============================================================ AVERIAS
+
+    /**
+     * Turno unico (1 dia): plan sin conocer las averias y, despues, cada
+     * averia aplicada en su minuto con la replanificacion de sus pedidos.
+     */
+    private ExperimentacionResponse.EjecucionDto ejecutarTurnoConAverias(
+            BiFunction<ContextoPlanificacion, Long, PlanRutas> planificar,
+            ContextoPlanificacion contexto,
+            EscenarioTurno escenario,
+            long semilla) {
+        PlanRutas plan = planificar.apply(contexto, semilla);
+        if (escenario.averias().isEmpty()) {
+            return aEjecucionDto(plan, escenario);
+        }
+        List<Ruta> rutas = new ArrayList<>(plan.getRutasConCarga());
+        Almacen central = escenario.almacenes().stream().filter(Almacen::esCentral).findFirst()
+                .orElse(escenario.almacenes().get(0));
+        GestorAverias.Resultado resultado = gestorAverias.aplicar(
+                rutas, escenario.averias(), escenario.averias(),
+                new GestorAverias.EntornoSimulacion() {
+                    @Override
+                    public List<UnidadTransporte> flotaEn(int minuto) {
+                        return copiarFlota(escenario.flota(), escenario.unidadesEnMantenimiento());
+                    }
+
+                    @Override
+                    public List<Almacen> almacenesEn(int minuto) {
+                        return escenario.almacenes();
+                    }
+
+                    @Override
+                    public List<Bloqueo> bloqueosEn(int minuto) {
+                        return escenario.bloqueosVigentes();
+                    }
+
+                    @Override
+                    public Almacen almacenCentral() {
+                        return central;
+                    }
+                },
+                planificar, semilla);
+
+        List<Pedido> noAsignados = new ArrayList<>(plan.getPedidosNoAsignados());
+        List<String> riesgos = new ArrayList<>(plan.getRiesgosDeColapso());
+        for (Pedido pedido : resultado.pedidosSinRescate()) {
+            if (!noAsignados.contains(pedido)) {
+                noAsignados.add(pedido);
+                riesgos.add(String.format(
+                        "Riesgo colapso: Pedido %s quedó sin unidad de rescate tras una avería (plazo %d h)",
+                        pedido.getCodigo(), pedido.getPlazoHoras()));
+            }
+        }
+
+        int minutoFinHorizonte = escenario.minutoFin();
+        int vencidos = (int) noAsignados.stream().filter(p -> p.getMinutoLimiteEntrega() <= minutoFinHorizonte).count();
+        double distancia = rutas.stream().mapToDouble(Ruta::getDistanciaKm).sum();
+        double costo = rutas.stream().mapToDouble(evaluadorCosto::calcularCostoOperativo).sum();
+        double multas = plan.getMultas() + resultado.multas();
+        ExperimentacionResponse.MetricasDto metricas = new ExperimentacionResponse.MetricasDto(
+                escenario.pedidosDelTurno().size(),
+                rutas.stream().mapToInt(ruta -> ruta.getParadas().size()).sum(),
+                noAsignados.size(),
+                rutas.stream().mapToLong(Ruta::contarParadasFueraDePlazo).sum(),
+                (int) rutas.stream().map(ruta -> ruta.getUnidadTransporte().getCodigo()).distinct().count(),
+                escenario.unidadesOperativas().size(),
+                distancia,
+                costo,
+                multas,
+                1.0 / (1.0 + costo + multas),
+                plan.getDuracionComputoMs() + resultado.duracionComputoMs(),
+                vencidos,
+                noAsignados.size() - vencidos);
+
+        return new ExperimentacionResponse.EjecucionDto(
+                plan.getAlgoritmo(),
+                metricas,
+                rutas.stream().sorted(Comparator.comparingInt(Ruta::getMinutoSalidaAlmacen)).map(this::aRutaDto).toList(),
+                noAsignados.stream().map(p -> aPedidoPendienteDto(p, minutoFinHorizonte)).toList(),
+                riesgos,
+                false, null, null, null,
+                resultado.eventos().stream().map(this::aEventoAveriaDto).toList());
+    }
+
+    /** Copias de la flota del escenario, para replanificar sin alterar la de otro algoritmo. */
+    private static List<UnidadTransporte> copiarFlota(List<UnidadTransporte> flota, List<String> enMantenimiento) {
+        List<UnidadTransporte> copia = new ArrayList<>(flota.size());
+        for (UnidadTransporte unidad : flota) {
+            UnidadTransporte nueva = new UnidadTransporte(unidad.getCodigo(), unidad.getTipoUnidad(), unidad.getUbicacion());
+            if (enMantenimiento.contains(unidad.getCodigo())) {
+                nueva.programarMantenimiento(unidad.getMinutoDisponibleDesde());
+            }
+            copia.add(nueva);
+        }
+        return copia;
+    }
+
+    /** Entorno de las simulaciones de varios turnos: flota con mantenimiento del dia, stock y bloqueos vigentes. */
+    private GestorAverias.EntornoSimulacion entornoMultiturno(
+            Integer autos, Integer motos, Integer bicicletas, Nodo ubicacionCentral,
+            List<MantenimientoProgramado> mantenimientos, int mes,
+            List<Almacen> almacenes, List<Bloqueo> bloqueosDelMes, Almacen central) {
+        return new GestorAverias.EntornoSimulacion() {
+            @Override
+            public List<UnidadTransporte> flotaEn(int minuto) {
+                List<UnidadTransporte> flota = cargadorEscenario.construirFlota(autos, motos, bicicletas, ubicacionCentral);
+                cargadorEscenario.aplicarMantenimiento(flota, mantenimientos, mes,
+                        minuto / ConstantesPaqrap.MINUTOS_POR_DIA + 1, minuto);
+                return flota;
+            }
+
+            @Override
+            public List<Almacen> almacenesEn(int minuto) {
+                return almacenes;
+            }
+
+            @Override
+            public List<Bloqueo> bloqueosEn(int minuto) {
+                int horizonte = minuto + 2 * ConstantesPaqrap.MINUTOS_DURACION_TURNO;
+                return bloqueosDelMes.stream()
+                        .filter(b -> b.getInicioMinuto() < horizonte && b.getFinMinuto() > minuto)
+                        .toList();
+            }
+
+            @Override
+            public Almacen almacenCentral() {
+                return central;
+            }
+        };
+    }
+
+    /** Las unidades cuya averia sigue vigente al empezar un turno quedan fuera de servicio hasta que se reparan. */
+    private static void registrarAveriasVigentes(List<UnidadTransporte> flota, List<Averia> averias, int minuto) {
+        for (UnidadTransporte unidad : flota) {
+            for (Averia averia : averias) {
+                if (averia.getUnidadTransporte().getCodigo().equals(unidad.getCodigo())
+                        && averia.getMinutoSimulacion() <= minuto
+                        && averia.calcularMinutoDisponibilidad() > minuto) {
+                    unidad.registrarAveria(averia.getTipo(), averia.calcularMinutoDisponibilidad());
+                }
+            }
+        }
+    }
+
+    /** Ubicacion y hora libre de cada unidad segun la ultima ruta que termina (tras interrumpir o agregar rutas). */
+    private static void recalcularEstadoFlota(List<Ruta> rutas,
+                                              Map<String, Almacen> almacenActualPorUnidad,
+                                              Map<String, Integer> libreDesdePorUnidad) {
+        almacenActualPorUnidad.clear();
+        libreDesdePorUnidad.clear();
+        for (Ruta ruta : rutas) {
+            String codigo = ruta.getUnidadTransporte().getCodigo();
+            Integer libre = libreDesdePorUnidad.get(codigo);
+            if (libre == null || ruta.getMinutoFin() >= libre) {
+                libreDesdePorUnidad.put(codigo, ruta.getMinutoFin());
+                almacenActualPorUnidad.put(codigo, ruta.getAlmacenDestino());
+            }
+        }
+    }
+
+    private BiFunction<ContextoPlanificacion, Long, PlanRutas> funcionDePlanificacion(Planificador planificador) {
+        if (planificador instanceof PlanificadorIACO iaco) {
+            return iaco::ejecutar;
+        }
+        if (planificador instanceof PlanificadorAgaEsTw aga) {
+            return aga::ejecutar;
+        }
+        return (contexto, semilla) -> planificador.planificarRutas(
+                contexto.pedidos(), contexto.unidadesOperativas(), contexto.almacenes(), List.of(),
+                contexto.minutoPlanificacion());
+    }
+
+    private ExperimentacionResponse.EventoAveriaDto aEventoAveriaDto(GestorAverias.EventoAveria evento) {
+        return new ExperimentacionResponse.EventoAveriaDto(
+                evento.codigoUnidad(),
+                evento.tipo().name(),
+                evento.minuto(),
+                evento.lugar().getX(),
+                evento.lugar().getY(),
+                evento.enRuta(),
+                evento.minutoDisponible(),
+                evento.almacenTraslado(),
+                evento.minutoTraslado(),
+                evento.pedidosReasignados(),
+                evento.unidadesRescate(),
+                evento.pedidosSinRescate());
     }
 
     private ExperimentacionResponse.PedidoPendienteDto aPedidoPendienteDto(Pedido pedido) {

@@ -4,7 +4,6 @@ import {
   Construction,
   FileText,
   Maximize,
-  Minimize,
   Package,
   PanelRightClose,
   PanelRightOpen,
@@ -22,6 +21,8 @@ import RelojSimulacion from "../components/comunes/RelojSimulacion";
 import Tabs from "../components/comunes/Tabs";
 import Boton from "../components/comunes/Boton";
 import MapaCiudad from "../components/mapa/MapaCiudad";
+import BarraMapaCompleto from "../components/mapa/BarraMapaCompleto";
+import { useMapaCompleto } from "../hooks/useMapaCompleto";
 import LeyendaDesplegable from "../components/mapa/LeyendaDesplegable";
 import FiltrosMapa from "../components/mapa/FiltrosMapa";
 import IndicadoresGlobales from "../components/mapa/IndicadoresGlobales";
@@ -91,7 +92,6 @@ const OperacionTiempoRealPage = () => {
 
   const [tabOperativa, setTabOperativa] = useState<string>("pedidos");
   const [panelesAbiertos, setPanelesAbiertos] = useState(false);
-  const [pantallaCompleta, setPantallaCompleta] = useState(false);
   const [reporteManual, setReporteManual] = useState<SolicitudReporte | null>(null);
   const [panelIncidencia, setPanelIncidencia] = useState<PanelIncidencia>(null);
 
@@ -212,6 +212,7 @@ const OperacionTiempoRealPage = () => {
     minutoActual,
     escenario?.flota ?? [],
     unidadesInmovilizadas,
+    escenario?.almacenes ?? [],
   );
 
   // Mantener seleccionada por defecto una unidad válida disponible cuando cambia la flota.
@@ -398,19 +399,8 @@ const OperacionTiempoRealPage = () => {
     void ejecutarDiaADia(nuevoAlgoritmo);
   };
 
-  useEffect(() => {
-    const alCambiar = () => setPantallaCompleta(document.fullscreenElement === raizRef.current);
-    document.addEventListener("fullscreenchange", alCambiar);
-    return () => document.removeEventListener("fullscreenchange", alCambiar);
-  }, []);
-
-  const alternarPantallaCompleta = () => {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void raizRef.current?.requestFullscreen?.().catch(() => undefined);
-    }
-  };
+  // Vista de mapa completo: sin cabecera, barras, paneles ni menú lateral.
+  const { activo: mapaCompleto, alternar: alternarMapaCompleto } = useMapaCompleto();
 
   const claveEjecucion = escenario
     ? `TR-${escenario.archivoVentas}-${escenario.minutoInicio}-${ejecucion?.algoritmo ?? ""}`
@@ -424,7 +414,8 @@ const OperacionTiempoRealPage = () => {
       : "Operación día a día sincronizada con la hora actual de Lima";
 
   return (
-    <div className="centro-control operacion-tr" ref={raizRef}>
+    <div className={`centro-control operacion-tr ${mapaCompleto ? "centro-control--mapa-completo" : ""}`} ref={raizRef}>
+      {!mapaCompleto && (
       <Encabezado
         titulo="Operación en tiempo real"
         contexto={contexto}
@@ -436,6 +427,7 @@ const OperacionTiempoRealPage = () => {
           />
         }
       />
+      )}
 
       {!escenario ? (
         <div className="centro-control__sin-plan">
@@ -459,6 +451,7 @@ const OperacionTiempoRealPage = () => {
       ) : (
         <div className="centro-control__cuerpo">
           <section className="centro-control__columna-mapa">
+            {!mapaCompleto && (
             <div className="centro-control__barra operacion-tr__barra">
               {ejecuciones.length > 1 && (
                 <Tabs
@@ -550,21 +543,17 @@ const OperacionTiempoRealPage = () => {
                 <button
                   type="button"
                   className="centro-control__boton-vista"
-                  aria-pressed={pantallaCompleta}
-                  title={
-                    pantallaCompleta
-                      ? "Salir de pantalla completa (Esc)"
-                      : "Ver el mapa en pantalla completa"
-                  }
-                  onClick={alternarPantallaCompleta}
+                  title="Ver solo el mapa, a pantalla completa (Esc para salir)"
+                  onClick={alternarMapaCompleto}
                 >
-                  {pantallaCompleta ? <Minimize size={15} aria-hidden /> : <Maximize size={15} aria-hidden />}
-                  {pantallaCompleta ? "Salir" : "Pantalla completa"}
+                  <Maximize size={15} aria-hidden />
+                  Mapa completo
                 </button>
               </div>
             </div>
+            )}
 
-            {panelIncidencia === "bloqueo" && (
+            {panelIncidencia === "bloqueo" && !mapaCompleto && (
               <div className="operacion-tr__gaveta" role="region" aria-label="Agregar bloqueo en el mapa">
                 <div className="operacion-tr__gaveta-cabecera">
                   <div>
@@ -739,7 +728,7 @@ const OperacionTiempoRealPage = () => {
               </div>
             )}
 
-            {panelIncidencia === "averia" && (
+            {panelIncidencia === "averia" && !mapaCompleto && (
               <div className="operacion-tr__gaveta" role="region" aria-label="Registrar avería de unidad">
                 <div className="operacion-tr__gaveta-cabecera">
                   <div>
@@ -848,6 +837,7 @@ const OperacionTiempoRealPage = () => {
                 unidades={unidadesEnMapa}
                 pedidos={pedidos}
                 averias={averiasActivas}
+                eventosAveria={ejecucion?.eventosAveria}
                 unidadesEnMantenimiento={unidadesEnMantenimientoVigentes}
                 unidadEnfocada={unidadEnfocada}
                 onEnfocar={enfocarDesdeMapa}
@@ -860,6 +850,7 @@ const OperacionTiempoRealPage = () => {
                 nodosBorradorBloqueo={nodosBorradorBloqueo}
                 onAgregarNodoBloqueo={agregarNodoAlBorrador}
               >
+                {mapaCompleto && <BarraMapaCompleto onSalir={alternarMapaCompleto} minutoActual={minutoActual} />}
                 <div className="mapa__lateral">
                   <div className="mapa__herramientas">
                     <FiltrosMapa />
@@ -876,6 +867,7 @@ const OperacionTiempoRealPage = () => {
             </div>
           </section>
 
+          {!mapaCompleto && (
           <aside
             className={`centro-control__paneles ${panelesAbiertos ? "" : "centro-control__paneles--contraidos"}`}
             aria-label="Paneles de monitoreo en tiempo real"
@@ -978,6 +970,7 @@ const OperacionTiempoRealPage = () => {
               </div>
             )}
           </aside>
+          )}
         </div>
       )}
 

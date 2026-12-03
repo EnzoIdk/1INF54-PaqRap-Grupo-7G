@@ -11,31 +11,41 @@ interface CapaRutasProps {
   /** Cuando hay una unidad enfocada, las demas rutas se atenuan. */
   unidadEnfocada: string | null;
   minutoActual?: number;
+  /** Dibuja tambien, en trazo discontinuo, las rutas que aun no salen del almacen. */
+  mostrarProgramadas?: boolean;
 }
 
+/** Minutos que una ruta ya terminada sigue visible, desvaneciendose. */
+const MINUTOS_ESTELA = 20;
+
 /**
- * Rutas sobre la reticula. Lo pendiente se dibuja como una polilinea de
- * 2 px en el color de la unidad que la recorre; lo ya ejecutado, en gris,
- * para distinguirlo de un vistazo (STD 2.6.3).
+ * Rutas sobre la reticula. Una ruta aparece recien cuando su unidad sale
+ * del almacen y desaparece al terminar: asi el mapa muestra lo que esta
+ * pasando y no todo el plan del dia encima (observacion del docente).
+ *
+ * - Lo pendiente va en el color de la unidad; lo ya recorrido, en gris; el
+ *   regreso al almacen, en verde.
+ * - Una ruta de rescate (pedidos reasignados por una averia) va en naranja
+ *   discontinuo y mas gruesa.
+ * - La unidad seleccionada muestra tambien su proxima ruta, como avance.
+ * - Con «mostrar programadas», el resto del plan aparece tenue y discontinuo.
  */
-const CapaRutas = ({ rutas, posiciones, escala, unidadEnfocada, minutoActual }: CapaRutasProps) => {
+const CapaRutas = ({ rutas, posiciones, escala, unidadEnfocada, minutoActual, mostrarProgramadas = false }: CapaRutasProps) => {
+  const proximaDeEnfocada =
+    unidadEnfocada && minutoActual !== undefined
+      ? rutas
+          .filter((ruta) => ruta.codigoUnidad === unidadEnfocada && ruta.minutoSalida > minutoActual)
+          .sort((a, b) => a.minutoSalida - b.minutoSalida)[0]
+      : undefined;
+
   const rutasVisibles = rutas.filter((ruta) => {
-    if (minutoActual === undefined || rutas.length <= 25) {
+    if (minutoActual === undefined) {
       return true;
     }
-    if (unidadEnfocada && ruta.codigoUnidad === unidadEnfocada) {
-      return true;
-    }
-    if (minutoActual >= ruta.minutoSalida && minutoActual <= ruta.minutoFin) {
-      return true;
-    }
-    if (minutoActual < ruta.minutoSalida && ruta.minutoSalida - minutoActual <= 180) {
-      return true;
-    }
-    if (minutoActual > ruta.minutoFin && minutoActual - ruta.minutoFin <= 60) {
-      return true;
-    }
-    return false;
+    const enCurso = minutoActual >= ruta.minutoSalida && minutoActual <= ruta.minutoFin;
+    const estela = minutoActual > ruta.minutoFin && minutoActual - ruta.minutoFin <= MINUTOS_ESTELA;
+    const programada = minutoActual < ruta.minutoSalida;
+    return enCurso || estela || ruta === proximaDeEnfocada || (mostrarProgramadas && programada);
   });
 
   return (
@@ -44,11 +54,41 @@ const CapaRutas = ({ rutas, posiciones, escala, unidadEnfocada, minutoActual }: 
         const posicion = posiciones.find((candidata) => candidata.codigoUnidad === ruta.codigoUnidad);
         const atenuada = unidadEnfocada !== null && unidadEnfocada !== ruta.codigoUnidad;
         const recorrido = ruta.recorrido.map(([x, y]) => `${escala.aX(x)},${escala.aY(y)}`);
+        const colorPendiente = ruta.rescate ? "var(--color-ruta-rescate)" : COLOR_TIPO_UNIDAD[ruta.tipoUnidad];
+        const grosor = ruta.rescate ? 3 : 2;
+        const trazoPendiente = ruta.rescate ? "7 4" : undefined;
 
-        const esRutaActiva =
-          minutoActual !== undefined
-            ? minutoActual >= ruta.minutoSalida && minutoActual <= ruta.minutoFin
-            : true;
+        // Programada: todavia no sale. Se dibuja completa, discontinua y tenue.
+        if (minutoActual !== undefined && minutoActual < ruta.minutoSalida) {
+          return (
+            <polyline
+              key={`${ruta.codigoUnidad}-${ruta.minutoSalida}`}
+              points={recorrido.join(" ")}
+              fill="none"
+              stroke={colorPendiente}
+              strokeWidth={1.5}
+              strokeDasharray="3 4"
+              strokeLinejoin="round"
+              opacity={atenuada ? 0.12 : ruta === proximaDeEnfocada ? 0.75 : 0.4}
+            />
+          );
+        }
+
+        // Terminada hace poco: solo la estela gris, desvaneciendose.
+        if (minutoActual !== undefined && minutoActual > ruta.minutoFin) {
+          const desvanecido = 1 - (minutoActual - ruta.minutoFin) / MINUTOS_ESTELA;
+          return (
+            <polyline
+              key={`${ruta.codigoUnidad}-${ruta.minutoSalida}`}
+              points={recorrido.join(" ")}
+              fill="none"
+              stroke="var(--color-ruta-recorrida)"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              opacity={(atenuada ? 0.18 : 0.8) * Math.max(0.1, desvanecido)}
+            />
+          );
+        }
 
         const minutoInicioRetorno = ruta.minutoInicioRetorno ?? ruta.minutoFin;
         let indiceRetorno = ruta.minutosPorNodo.lastIndexOf(minutoInicioRetorno);
@@ -59,45 +99,16 @@ const CapaRutas = ({ rutas, posiciones, escala, unidadEnfocada, minutoActual }: 
           indiceRetorno = ruta.recorrido.length - 1;
         }
 
-        let yaRecorrido: string[] = [];
+        const corte = posicion?.indiceNodoActual ?? 0;
+        const puntoActual = posicion ? `${escala.aX(posicion.x)},${escala.aY(posicion.y)}` : null;
+        const yaRecorrido = recorrido.slice(0, corte + 1).concat(puntoActual ? [puntoActual] : []);
         let pendienteEntrega: string[] = [];
         let pendienteRetorno: string[] = [];
-
-        if (minutoActual !== undefined && minutoActual < ruta.minutoSalida) {
-          pendienteEntrega = recorrido.slice(0, indiceRetorno + 1);
+        if (corte < indiceRetorno) {
+          pendienteEntrega = (puntoActual ? [puntoActual] : []).concat(recorrido.slice(corte + 1, indiceRetorno + 1));
           pendienteRetorno = recorrido.slice(indiceRetorno);
-        } else if (minutoActual !== undefined && minutoActual > ruta.minutoFin) {
-          yaRecorrido = recorrido;
         } else {
-          const corte = posicion?.indiceNodoActual ?? 0;
-          const puntoActual =
-            posicion && esRutaActiva
-              ? `${escala.aX(posicion.x)},${escala.aY(posicion.y)}`
-              : null;
-
-          if (corte < indiceRetorno) {
-            // Fase de entregas
-            yaRecorrido = recorrido.slice(0, corte + 1);
-            if (puntoActual) {
-              yaRecorrido.push(puntoActual);
-            }
-
-            pendienteEntrega = (puntoActual ? [puntoActual] : []).concat(
-              recorrido.slice(corte + 1, indiceRetorno + 1)
-            );
-            pendienteRetorno = recorrido.slice(indiceRetorno);
-          } else {
-            // Fase de retorno al almacén
-            yaRecorrido = recorrido.slice(0, corte + 1);
-            if (puntoActual) {
-              yaRecorrido.push(puntoActual);
-            }
-
-            pendienteEntrega = [];
-            pendienteRetorno = (puntoActual ? [puntoActual] : []).concat(
-              recorrido.slice(corte + 1)
-            );
-          }
+          pendienteRetorno = (puntoActual ? [puntoActual] : []).concat(recorrido.slice(corte + 1));
         }
 
         return (
@@ -116,8 +127,9 @@ const CapaRutas = ({ rutas, posiciones, escala, unidadEnfocada, minutoActual }: 
               <polyline
                 points={pendienteEntrega.join(" ")}
                 fill="none"
-                stroke={COLOR_TIPO_UNIDAD[ruta.tipoUnidad]}
-                strokeWidth={2}
+                stroke={colorPendiente}
+                strokeWidth={grosor}
+                strokeDasharray={trazoPendiente}
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />

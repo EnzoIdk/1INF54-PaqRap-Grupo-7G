@@ -161,13 +161,50 @@ public record ExperimentacionResponse(
             Boolean colapsoOcurrido,
             Integer minutoColapso,
             String fechaHoraColapso,
-            String motivoColapso) {
+            String motivoColapso,
+            List<EventoAveriaDto> eventosAveria) {
 
         public EjecucionDto(
                 String algoritmo, MetricasDto metricas, List<RutaDto> rutas,
                 List<PedidoPendienteDto> pedidosSinAtender, List<String> riesgosDeColapso) {
-            this(algoritmo, metricas, rutas, pedidosSinAtender, riesgosDeColapso, false, null, null, null);
+            this(algoritmo, metricas, rutas, pedidosSinAtender, riesgosDeColapso, false, null, null, null, List.of());
         }
+
+        public EjecucionDto(
+                String algoritmo, MetricasDto metricas, List<RutaDto> rutas,
+                List<PedidoPendienteDto> pedidosSinAtender, List<String> riesgosDeColapso,
+                Boolean colapsoOcurrido, Integer minutoColapso, String fechaHoraColapso, String motivoColapso) {
+            this(algoritmo, metricas, rutas, pedidosSinAtender, riesgosDeColapso,
+                    colapsoOcurrido, minutoColapso, fechaHoraColapso, motivoColapso, List.of());
+        }
+    }
+
+    /**
+     * Lo que ocurrio con una averia: donde quedo la unidad, cuando vuelve, a
+     * donde se traslada y como se replanificaron sus pedidos (RF-05, RF-22).
+     */
+    public record EventoAveriaDto(
+            String codigoUnidad,
+            String tipo,
+            int minuto,
+            int posX,
+            int posY,
+            boolean enRuta,
+            int minutoDisponible,
+            String almacenTraslado,
+            Integer minutoTraslado,
+            List<String> pedidosReasignados,
+            List<String> unidadesRescate,
+            List<String> pedidosSinRescate) {
+    }
+
+    /** Averia que interrumpio una ruta: la unidad queda detenida en el ultimo nodo del recorrido. */
+    public record AveriaRutaDto(
+            String tipo,
+            int minuto,
+            int minutoDisponible,
+            String almacenTraslado,
+            Integer minutoTraslado) {
     }
 
     /**
@@ -275,7 +312,21 @@ public record ExperimentacionResponse(
             List<ParadaDto> paradas,
             Integer minutoInicioAlimentacion,
             Integer minutoFinAlimentacion,
-            boolean alimentacionEnVentana) {
+            boolean alimentacionEnVentana,
+            AveriaRutaDto averia,
+            boolean rescate) {
+
+        /** Ruta sin averia ni rescate, compatible con las llamadas previas. */
+        public RutaDto(
+                String codigoUnidad, String tipoUnidad, String almacenOrigen, String almacenDestino,
+                int cargaTotal, int capacidad, double distanciaKm, double costoSoles,
+                int minutoSalida, int minutoInicioRetorno, int minutoFin,
+                List<int[]> recorrido, List<Integer> minutosPorNodo, List<ParadaDto> paradas,
+                Integer minutoInicioAlimentacion, Integer minutoFinAlimentacion, boolean alimentacionEnVentana) {
+            this(codigoUnidad, tipoUnidad, almacenOrigen, almacenDestino, cargaTotal, capacidad, distanciaKm,
+                    costoSoles, minutoSalida, minutoInicioRetorno, minutoFin, recorrido, minutosPorNodo, paradas,
+                    minutoInicioAlimentacion, minutoFinAlimentacion, alimentacionEnVentana, null, false);
+        }
 
         /** Ruta sin tramo de retorno ni hora de alimentacion, compatible con las llamadas previas. */
         public RutaDto(

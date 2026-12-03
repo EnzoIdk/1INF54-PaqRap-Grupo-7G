@@ -27,6 +27,27 @@ export interface SimulacionCompartida {
   colapso: boolean;
 }
 
+/** Archivo del cliente disponible para planificar (incluido con la aplicación o subido). */
+export interface ArchivoDatos {
+  nombre: string;
+  subido: boolean;
+  tamanoBytes: number;
+  modificado: string | null;
+}
+
+export type TipoArchivoDatos = "VENTAS" | "BLOQUEOS" | "MANTENIMIENTO";
+
+/** Resultado de validar y guardar un archivo subido. */
+export interface ResultadoSubida {
+  nombre: string;
+  tipo: TipoArchivoDatos;
+  reemplazaAnterior: boolean;
+  registrosLeidos: number;
+  registrosAceptados: number;
+  registrosRechazados: number;
+  detalleRechazos: string[];
+}
+
 /** Carga del planificador: corridas en curso y en espera. */
 export interface EstadoPlanificador {
   capacidad: number;
@@ -75,6 +96,28 @@ export const experimentacionService = {
       `${API_BASE_URL}/simulaciones-compartidas/${encodeURIComponent(id)}`,
     );
     return respuesta.data;
+  },
+
+  /** Archivos de ventas, bloqueos y mantenimiento disponibles. */
+  async listarArchivos(): Promise<ArchivoDatos[]> {
+    const respuesta = await axios.get<ArchivoDatos[]>(`${API_BASE_URL}/experimentacion/archivos`);
+    return respuesta.data;
+  },
+
+  /** Sube un archivo del cliente (solo ADMIN); el backend lo valida antes de guardarlo. */
+  async subirArchivo(archivo: File, tipo?: TipoArchivoDatos): Promise<ResultadoSubida> {
+    const formulario = new FormData();
+    formulario.append("archivo", archivo);
+    if (tipo) {
+      formulario.append("tipo", tipo);
+    }
+    const respuesta = await axios.post<ResultadoSubida>(`${API_BASE_URL}/admin/datos`, formulario);
+    return respuesta.data;
+  },
+
+  /** Elimina un archivo subido (solo ADMIN); los incluidos con la aplicación no se borran. */
+  async eliminarArchivo(nombre: string): Promise<void> {
+    await axios.delete(`${API_BASE_URL}/admin/datos/${encodeURIComponent(nombre)}`);
   },
 
   async estadoPlanificador(): Promise<EstadoPlanificador> {

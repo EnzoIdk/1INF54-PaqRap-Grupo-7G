@@ -3,6 +3,7 @@ import type {
   AveriaSolicitada,
   BloqueoDto,
   EjecucionDto,
+  EventoAveriaDto,
   NodoMapa,
   ParadaDto,
   PedidoPendienteDto,
@@ -836,6 +837,10 @@ function construirRutaRescate(
  *    en el minuto de la avería conservando sus entregas ya realizadas, y sus pedidos
  *    pendientes se reasignan a unidades operativas saliendo a partir del minuto de la avería.
  */
+function codigoAlmacenCentral(almacenes: { codigo: string; tipo: string }[]): string {
+  return almacenes.find((almacen) => almacen.tipo === "CENTRAL")?.codigo ?? "ALM-CENTRAL";
+}
+
 export function replanificarEjecucionEnTiempoReal(
   ejecucionBase: EjecucionDto | null,
   opciones: OpcionesReplanificacionTiempoReal,
@@ -867,6 +872,7 @@ export function replanificarEjecucionEnTiempoReal(
   let rutasActuales: RutaDto[] = [...baseSinBloqueos.rutas];
   const pedidosSinAtender: PedidoPendienteDto[] = [...baseSinBloqueos.pedidosSinAtender];
   const riesgosDeColapso: string[] = [...baseSinBloqueos.riesgosDeColapso];
+  const eventosAveria: EventoAveriaDto[] = [];
 
   // 2. Aplicar bloqueos en tiempo real de manera causal sobre las rutas actuales
   if (bloqueosTiempoReal.length > 0) {
@@ -891,6 +897,22 @@ export function replanificarEjecucionEnTiempoReal(
 
       const nuevasRutas: RutaDto[] = [];
       const paradasHuerfanas: ParadaDto[] = [];
+      const conTrasladoEvento = averia.tipo !== "TIPO_1";
+      const evento: EventoAveriaDto = {
+        codigoUnidad: averia.codigoUnidad,
+        tipo: averia.tipo,
+        minuto: tAveria,
+        posX: infoAveriada?.posX ?? 0,
+        posY: infoAveriada?.posY ?? 0,
+        enRuta: false,
+        minutoDisponible: finAveria,
+        almacenTraslado: conTrasladoEvento ? codigoAlmacenCentral(almacenes) : null,
+        minutoTraslado: conTrasladoEvento ? Math.min(finAveria, tAveria + 240) : null,
+        pedidosReasignados: [],
+        unidadesRescate: [],
+        pedidosSinRescate: [],
+      };
+      eventosAveria.push(evento);
 
       for (const ruta of rutasActuales) {
         if (ruta.codigoUnidad !== averia.codigoUnidad) {
@@ -909,7 +931,24 @@ export function replanificarEjecucionEnTiempoReal(
             tAveria,
             costoKmAveriada,
           );
-          nuevasRutas.push(rutaTruncada);
+          // Misma regla que el backend: en T2/T3 la unidad y su carga pasan al central tras ≤ 4 h en el lugar.
+          const conTraslado = averia.tipo !== "TIPO_1";
+          const nodoFinal = rutaTruncada.recorrido[rutaTruncada.recorrido.length - 1];
+          if (nodoFinal) {
+            evento.posX = nodoFinal[0];
+            evento.posY = nodoFinal[1];
+          }
+          evento.enRuta = true;
+          nuevasRutas.push({
+            ...rutaTruncada,
+            averia: {
+              tipo: averia.tipo,
+              minuto: tAveria,
+              minutoDisponible: finAveria,
+              almacenTraslado: conTraslado ? codigoAlmacenCentral(almacenes) : null,
+              minutoTraslado: conTraslado ? Math.min(finAveria, tAveria + 240) : null,
+            },
+          });
           paradasHuerfanas.push(...pendientes);
           continue;
         }
@@ -918,6 +957,7 @@ export function replanificarEjecucionEnTiempoReal(
       }
 
       rutasActuales = nuevasRutas;
+      evento.pedidosReasignados = paradasHuerfanas.map((parada) => parada.codigoPedido);
 
       if (paradasHuerfanas.length > 0) {
         paradasHuerfanas.sort((a, b) => a.minutoLimite - b.minutoLimite);
@@ -1014,6 +1054,7 @@ export function replanificarEjecucionEnTiempoReal(
 
           if (!mejorCandidata) {
             const sinAtender = pendientesPorReasignar.shift()!;
+            evento.pedidosSinRescate.push(sinAtender.codigoPedido);
             pedidosSinAtender.push({
               codigoPedido: sinAtender.codigoPedido,
               clienteId: sinAtender.clienteId,
@@ -1063,7 +1104,10 @@ export function replanificarEjecucionEnTiempoReal(
                   mapaFlota,
                 )
               : rutaRescateBase;
-          rutasActuales.push(rutaRescate);
+          rutasActuales.push({ ...rutaRescate, rescate: true });
+          if (!evento.unidadesRescate.includes(rutaRescate.codigoUnidad)) {
+            evento.unidadesRescate.push(rutaRescate.codigoUnidad);
+          }
         }
       }
     }
@@ -1098,6 +1142,7 @@ export function replanificarEjecucionEnTiempoReal(
     rutas: rutasActuales,
     pedidosSinAtender,
     riesgosDeColapso,
+    eventosAveria,
     metricas: {
       ...baseSinBloqueos.metricas,
       pedidosAtendidos,

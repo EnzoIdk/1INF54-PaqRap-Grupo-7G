@@ -5,3 +5,8 @@ Dockerfile*   text eol=lf
 Caddyfile     text eol=lf
 *.yml         text eol=lf
 .env.example  text eol=lf
+
+# La solucion entregada (sol.final.vNN.zip) no lleva la data historica/proyectada
+# ni los bloqueos: se suben en el sistema desplegado (indicaciones del curso).
+# `git archive` -y deploy/scripts/empaquetar-entrega.sh- omite esta carpeta.
+datos-cliente export-ignore

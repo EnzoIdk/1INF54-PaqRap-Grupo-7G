@@ -29,7 +29,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class LectoresDatosIT {
 
-    private static final Path CARPETA_DATOS = Path.of("src/main/resources/datos");
+    /** Ventas y bloqueos del cliente: fuera de la solucion entregada, en la raiz del repositorio. */
+    private static final Path CARPETA_DATOS = Path.of("../datos-cliente");
+    /** El plan de mantenimiento preventivo si viene incluido en la aplicacion. */
+    private static final Path CARPETA_INCLUIDOS = Path.of("src/main/resources/datos");
 
     private static final Pattern PATRON_VENTAS = Pattern.compile("ventas\\.\\d{6}\\.txt");
     private static final Pattern PATRON_BLOQUEOS = Pattern.compile("bloqueo\\.\\d{4}\\.txt");
@@ -88,15 +91,15 @@ class LectoresDatosIT {
         Path archivo = CARPETA_DATOS.resolve("ventas.202601.txt");
         LectorVentas.Resultado resultado = lectorVentas.leer(archivo);
 
-        // Primer registro: 01d01h30m:56,30,c4910,02,36
+        // Primer registro (datos actualizados en noviembre de 2026): 01d06h16m:30,28,c6983,20,36
         Pedido primero = resultado.pedidos().get(0);
-        assertEquals("c4910", primero.getClienteId());
-        assertEquals(56, primero.getUbicacion().getX());
-        assertEquals(30, primero.getUbicacion().getY());
-        assertEquals(2, primero.getCantidadProducto());
+        assertEquals("c6983", primero.getClienteId());
+        assertEquals(30, primero.getUbicacion().getX());
+        assertEquals(28, primero.getUbicacion().getY());
+        assertEquals(20, primero.getCantidadProducto());
         assertEquals(36, primero.getPlazoHoras());
-        assertEquals(90, primero.getMinutoSimulacion(), "01d01h30m son 90 minutos desde el inicio del mes");
-        assertEquals(90 + 36 * ConstantesPaqrap.MINUTOS_POR_HORA, primero.getMinutoLimiteEntrega());
+        assertEquals(376, primero.getMinutoSimulacion(), "01d06h16m son 376 minutos desde el inicio del mes");
+        assertEquals(376 + 36 * ConstantesPaqrap.MINUTOS_POR_HORA, primero.getMinutoLimiteEntrega());
     }
 
     @Test
@@ -119,7 +122,7 @@ class LectoresDatosIT {
     void cadaLectorRechazaUnNombreAjeno() {
         Path ventas = CARPETA_DATOS.resolve("ventas.202601.txt");
         Path bloqueos = CARPETA_DATOS.resolve("bloqueo.2601.txt");
-        Path mantenimiento = CARPETA_DATOS.resolve("mant.preventivo.09.10.txt");
+        Path mantenimiento = CARPETA_INCLUIDOS.resolve("mant.preventivo.09.10.txt");
 
         assertThrows(CargaArchivoException.class, () -> lectorVentas.leer(bloqueos));
         assertThrows(CargaArchivoException.class, () -> lectorBloqueos.leer(ventas));
@@ -128,9 +131,13 @@ class LectoresDatosIT {
     }
 
     private List<Path> listarArchivos() throws IOException {
-        try (var archivos = Files.list(CARPETA_DATOS)) {
-            return archivos.filter(Files::isRegularFile).sorted().toList();
+        List<Path> todos = new ArrayList<>();
+        for (Path carpeta : List.of(CARPETA_DATOS, CARPETA_INCLUIDOS)) {
+            try (var archivos = Files.list(carpeta)) {
+                archivos.filter(Files::isRegularFile).forEach(todos::add);
+            }
         }
+        return todos.stream().sorted().toList();
     }
 
     private String detectarTipoPorNombre(String nombreArchivo) {

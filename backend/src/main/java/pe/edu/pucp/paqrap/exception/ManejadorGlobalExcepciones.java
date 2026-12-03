@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -79,6 +80,11 @@ public class ManejadorGlobalExcepciones {
      * debil, 401 sin sesion...): el motivo llega al usuario en vez de un
      * cuerpo vacio. Se repite en "message", la clave que lee el login.
      */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Object> manejarArchivoGrande(MaxUploadSizeExceededException ex) {
+        return construirRespuesta(HttpStatus.PAYLOAD_TOO_LARGE, "El archivo supera el máximo permitido de 25 MB");
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Object> manejarEstado(ResponseStatusException ex) {
         HttpStatus estado = HttpStatus.resolve(ex.getStatusCode().value());

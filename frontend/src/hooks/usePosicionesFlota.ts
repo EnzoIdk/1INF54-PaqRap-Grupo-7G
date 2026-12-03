@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { EjecucionDto, RutaDto, TipoUnidad, UnidadDto } from "../types/Experimentacion";
+import type { AlmacenDto, EjecucionDto, RutaDto, TipoUnidad, UnidadDto } from "../types/Experimentacion";
 import type { EstadoPedidoVisual } from "../utils/constants";
 
 /** Hacia donde avanza la unidad: este, oeste, norte o sur (las calles no tienen diagonales). */
@@ -33,6 +33,8 @@ export interface PosicionUnidad {
   sinAsignacion?: boolean;
   /** Tramo del recorrido ya ejecutado, para dibujarlo en gris. */
   indiceNodoActual: number;
+  /** Detenida por una avería: en el lugar donde falló o, en T2/T3, ya en el almacén central. */
+  detenidaPorAveria?: "EN_EL_LUGAR" | "TRASLADADA";
 }
 
 /** Situacion de un pedido en un instante de la simulacion. */
@@ -74,6 +76,8 @@ export function usePosicionesFlota(
    */
   flota: UnidadDto[] = [],
   unidadesInmovilizadas: string[] = [],
+  /** Almacenes del escenario: a donde se traslada una unidad con avería T2/T3. */
+  almacenes: AlmacenDto[] = [],
 ): { unidades: PosicionUnidad[]; pedidos: EstadoPedidoEnMapa[] } {
   return useMemo(() => {
     if (!ejecucion) {
@@ -96,8 +100,25 @@ export function usePosicionesFlota(
         (ruta) => minutoActual >= ruta.minutoSalida && minutoActual <= ruta.minutoFin,
       );
 
+      // Tras una avería la unidad no sigue: queda donde falló y, en T2/T3, pasa al central.
+      const anterior = [...rutas].reverse().find((ruta) => ruta.minutoFin < minutoActual);
+      const siguiente = rutas.find((ruta) => minutoActual < ruta.minutoSalida);
+      const averiaPrevia = !rutaActiva && anterior?.averia ? anterior.averia : null;
+
       if (rutaActiva) {
         unidades.push(calcularPosicion(rutaActiva, minutoActual));
+      } else if (anterior && averiaPrevia && (!siguiente || minutoActual < siguiente.minutoSalida)) {
+        const destino = almacenes.find((almacen) => almacen.codigo === averiaPrevia.almacenTraslado);
+        const trasladada =
+          destino && averiaPrevia.minutoTraslado !== null && averiaPrevia.minutoTraslado !== undefined
+            ? minutoActual >= averiaPrevia.minutoTraslado
+            : false;
+        const posicion = calcularPosicion(anterior, minutoActual);
+        unidades.push(
+          trasladada && destino
+            ? { ...posicion, x: destino.posX, y: destino.posY, enAlmacen: true, detenidaPorAveria: "TRASLADADA" }
+            : { ...posicion, detenidaPorAveria: minutoActual < averiaPrevia.minutoDisponible ? "EN_EL_LUGAR" : undefined },
+        );
       } else {
         const siguienteRuta = rutas.find((ruta) => minutoActual < ruta.minutoSalida);
         if (siguienteRuta) {
@@ -170,8 +191,9 @@ export function usePosicionesFlota(
       });
     });
 
-    return { unidades, pedidos };
-  }, [ejecucion, minutoActual, flota, unidadesInmovilizadas]);
+    // Un pedido que el cliente todavía no registró no existe para la operación: no se muestra.
+    return { unidades, pedidos: pedidos.filter((pedido) => pedido.minutoRegistro <= minutoActual) };
+  }, [ejecucion, minutoActual, flota, unidadesInmovilizadas, almacenes]);
 }
 
 /**
@@ -228,7 +250,7 @@ function calcularPosicion(ruta: RutaDto, minutoActual: number): PosicionUnidad {
   const ultimo = recorrido.length - 1;
   if (minutoActual >= minutosPorNodo[ultimo]) {
     const [x, y] = recorrido[ultimo];
-    if (ruta.truncadaPorAveria) {
+    if (ruta.truncadaPorAveria || ruta.averia) {
       return {
         ...base,
         x,

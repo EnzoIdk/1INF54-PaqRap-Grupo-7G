@@ -1,0 +1,62 @@
+/* Controles flotantes de la vista de mapa completo. */
+.barra-mapa-completo {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.barra-mapa-completo button,
+.barra-mapa-completo__reloj {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--sombra-flotante);
+}
+
+.barra-mapa-completo button {
+  cursor: pointer;
+}
+
+.barra-mapa-completo button:hover {
+  border-color: var(--color-azul-accion);
+}
+
+.barra-mapa-completo button:focus-visible {
+  outline: none;
+  box-shadow: var(--anillo-foco);
+}
+
+/* La vista ocupa toda la ventana: sin cabecera, barras ni paneles. */
+.centro-control--mapa-completo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background-color: var(--color-fondo);
+}
+
+.centro-control--mapa-completo .centro-control__cuerpo {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  gap: 0;
+}
+
+.centro-control--mapa-completo .centro-control__columna-mapa {
+  gap: 0;
+}
+
+.centro-control--mapa-completo .mapa {
+  border: 0;
+  border-radius: 0;
+}

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Crosshair, MapPinned, Maximize2, Minus, Plus } from "lucide-react";
-import type { AlmacenDto, BloqueoDto, NodoMapa, RutaDto } from "../../types/Experimentacion";
+import type { AlmacenDto, BloqueoDto, EventoAveriaDto, NodoMapa, RutaDto } from "../../types/Experimentacion";
 import type { EstadoPedidoEnMapa, PosicionUnidad } from "../../hooks/usePosicionesFlota";
 import { useTamanoContenedor } from "../../hooks/useTamanoContenedor";
+import { useSimulacionStore } from "../../store/simulacionStore";
 import { ALTO_MAPA_KM, ANCHO_MAPA_KM } from "../../utils/constants";
 import { crearEscalaMapa, type EscalaMapa } from "../../utils/coordenadas";
 import type { AveriaVigente } from "../../utils/averias";
 import CapaAlmacenes from "./CapaAlmacenes";
 import CapaBloqueos from "./CapaBloqueos";
+import CapaLugaresAveria from "./CapaLugaresAveria";
 import CapaPedidos from "./CapaPedidos";
 import CapaReticula from "./CapaReticula";
 import CapaRutas from "./CapaRutas";
@@ -23,6 +25,8 @@ interface MapaCiudadProps {
   unidades: PosicionUnidad[];
   pedidos: EstadoPedidoEnMapa[];
   averias: AveriaVigente[];
+  /** Averías ocurridas y su replanificación: marca dónde quedó cada unidad. */
+  eventosAveria?: EventoAveriaDto[];
   unidadesEnMantenimiento: string[];
   unidadEnfocada: string | null;
   onEnfocar: (codigoUnidad: string | null) => void;
@@ -56,6 +60,7 @@ interface Sugerencia {
 }
 
 const VISTA_INICIAL: Vista = { zoom: 1, dx: 0, dy: 0 };
+const SIN_EVENTOS: EventoAveriaDto[] = [];
 const ZOOM_MINIMO = 0.5;
 const ZOOM_MAXIMO = 8;
 const PASO_BOTON = 1.5;
@@ -79,6 +84,7 @@ const MapaCiudad = ({
   unidades,
   pedidos,
   averias,
+  eventosAveria = SIN_EVENTOS,
   unidadesEnMantenimiento,
   unidadEnfocada,
   onEnfocar,
@@ -94,6 +100,7 @@ const MapaCiudad = ({
   children,
 }: MapaCiudadProps) => {
   const [referencia, tamano] = useTamanoContenedor<HTMLDivElement>();
+  const mostrarRutasProgramadas = useSimulacionStore((estado) => estado.mostrarRutasProgramadas);
   const [vista, setVista] = useState<Vista>(VISTA_INICIAL);
   const vistaRef = useRef(vista);
   vistaRef.current = vista;
@@ -365,8 +372,10 @@ const MapaCiudad = ({
             escala={escala}
             unidadEnfocada={unidadEnfocada}
             minutoActual={minutoActual}
+            mostrarProgramadas={mostrarRutasProgramadas}
           />
-          <CapaPedidos pedidos={pedidos} escala={escala} unidadEnfocada={unidadEnfocada} />
+          <CapaPedidos pedidos={pedidos} escala={escala} unidadEnfocada={unidadEnfocada} minutoActual={minutoActual} />
+          <CapaLugaresAveria eventos={eventosAveria} escala={escala} minutoActual={minutoActual} />
           <CapaAlmacenes
             almacenes={almacenes}
             escala={escala}
@@ -383,6 +392,7 @@ const MapaCiudad = ({
             unidadEnfocada={unidadEnfocada}
             onEnfocar={onEnfocar}
             umbrales={umbrales}
+            minutoActual={minutoActual}
             onSobrevolar={sobrevolar}
             onDejarDeSobrevolar={programarOcultar}
           />

@@ -15,7 +15,12 @@ public final class ConstantesPaqrap {
     public static final int[] PLAZOS_HORAS_VALIDOS = {4, 8, 12, 18, 36};
 
     public static final int CANTIDAD_PRODUCTO_MINIMA = 1;
-    public static final int CANTIDAD_PRODUCTO_MAXIMA = 10;
+    /**
+     * El formato del archivo admite dos digitos (qq). Un pedido mayor que la
+     * unidad mas grande se entrega en partes (Q&A del cliente: las entregas
+     * parciales existen); ver {@code CargadorEscenario.dividirEnEntregasParciales}.
+     */
+    public static final int CANTIDAD_PRODUCTO_MAXIMA = 99;
 
     public static final int STOCK_ALMACEN_INTERMEDIO_MINIMO = 0;
     public static final int STOCK_ALMACEN_INTERMEDIO_MAXIMO = 1000;

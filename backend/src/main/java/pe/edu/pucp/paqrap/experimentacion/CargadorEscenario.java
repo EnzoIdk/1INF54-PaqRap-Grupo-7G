@@ -81,7 +81,8 @@ public class CargadorEscenario {
 
         LectorVentas.Resultado ventas = lectorVentas.leer(localizador.localizar(conjunto.archivoVentas()));
         numerarPedidos(ventas.pedidos());
-        List<Pedido> pedidosDelMes = incorporarAdicionales(ventas.pedidos(), parametros.pedidosAdicionalesSeguros());
+        List<Pedido> pedidosDelMes = incorporarAdicionales(
+                dividirEnEntregasParciales(ventas.pedidos()), parametros.pedidosAdicionalesSeguros());
 
         List<Bloqueo> bloqueosDelMes = new ArrayList<>();
         ResultadoCarga resumenBloqueos = new ResultadoCarga();
@@ -136,7 +137,8 @@ public class CargadorEscenario {
 
         LectorVentas.Resultado ventas = lectorVentas.leer(localizador.localizar(conjunto.archivoVentas()));
         numerarPedidos(ventas.pedidos());
-        List<Pedido> pedidosDelMes = incorporarAdicionales(ventas.pedidos(), parametros.pedidosAdicionalesSeguros());
+        List<Pedido> pedidosDelMes = incorporarAdicionales(
+                dividirEnEntregasParciales(ventas.pedidos()), parametros.pedidosAdicionalesSeguros());
 
         List<Bloqueo> bloqueosDelMes = new ArrayList<>();
         ResultadoCarga resumenBloqueos = new ResultadoCarga();
@@ -207,7 +209,8 @@ public class CargadorEscenario {
 
         LectorVentas.Resultado ventas = lectorVentas.leer(localizador.localizar(conjunto.archivoVentas()));
         numerarPedidos(ventas.pedidos());
-        List<Pedido> pedidosDelMes = incorporarAdicionales(ventas.pedidos(), parametros.pedidosAdicionalesSeguros());
+        List<Pedido> pedidosDelMes = incorporarAdicionales(
+                dividirEnEntregasParciales(ventas.pedidos()), parametros.pedidosAdicionalesSeguros());
 
         List<Bloqueo> bloqueosDelMes = new ArrayList<>();
         ResultadoCarga resumenBloqueos = new ResultadoCarga();
@@ -281,6 +284,42 @@ public class CargadorEscenario {
         return averias;
     }
 
+    /**
+     * Entregas parciales (Q&A del cliente): un pedido que no cabe en la unidad
+     * mas grande se divide en partes que si caben, lo mas parejas posible, con
+     * el mismo cliente, destino, registro y plazo. Cada parte se entrega por
+     * separado (1 h por entrega parcial) y conserva el codigo con un sufijo
+     * /1, /2... para que se reconozca el pedido original.
+     */
+    private List<Pedido> dividirEnEntregasParciales(List<Pedido> pedidos) {
+        int capacidadMaxima = Math.max(parametrosFlota().capacidadAuto(),
+                Math.max(parametrosFlota().capacidadMoto(), parametrosFlota().capacidadBicicleta()));
+        List<Pedido> resultado = new ArrayList<>(pedidos.size());
+        int divididos = 0;
+        for (Pedido pedido : pedidos) {
+            int cantidad = pedido.getCantidadProducto();
+            if (cantidad <= capacidadMaxima) {
+                resultado.add(pedido);
+                continue;
+            }
+            int partes = (cantidad + capacidadMaxima - 1) / capacidadMaxima;
+            int base = cantidad / partes;
+            int resto = cantidad % partes;
+            for (int i = 0; i < partes; i++) {
+                Pedido parte = new Pedido(pedido.getClienteId(), pedido.getUbicacion(),
+                        base + (i < resto ? 1 : 0), pedido.getPlazoHoras(), pedido.getMinutoSimulacion());
+                parte.setCodigo(pedido.getCodigo() + "/" + (i + 1));
+                resultado.add(parte);
+            }
+            divididos++;
+        }
+        if (divididos > 0) {
+            log.info("{} pedido(s) superan la capacidad de la unidad mas grande ({}) y se entregan en partes",
+                    divididos, capacidadMaxima);
+        }
+        return resultado;
+    }
+
     /** Los pedidos reciben un correlativo P-#### en el orden del archivo. */
     private void numerarPedidos(List<Pedido> pedidos) {
         for (int i = 0; i < pedidos.size(); i++) {
@@ -307,7 +346,7 @@ public class CargadorEscenario {
                     new Nodo(adicional.posX(), adicional.posY()),
                     adicional.cantidadProducto(), adicional.plazoHoras(), adicional.minutoSimulacion());
             pedido.setCodigo(String.format("M-%04d", i + 1));
-            combinados.add(pedido);
+            combinados.addAll(dividirEnEntregasParciales(List.of(pedido)));
         }
         combinados.sort(Comparator.comparingInt(Pedido::getMinutoSimulacion));
         log.info("Se incorporaron {} pedidos registrados por el usuario", adicionales.size());
@@ -320,11 +359,6 @@ public class CargadorEscenario {
         if (!plazoValido) {
             throw new PedidoInvalidoException("Pedido registrado " + posicion + ": el plazo debe ser 36 h (regular) "
                     + "o 4, 8, 12 o 18 h (priorizado)");
-        }
-        if (adicional.cantidadProducto() > capacidadMaxima) {
-            throw new PedidoInvalidoException("Pedido registrado " + posicion + ": la cantidad "
-                    + adicional.cantidadProducto() + " supera la capacidad de la unidad mas grande ("
-                    + capacidadMaxima + ")");
         }
     }
 

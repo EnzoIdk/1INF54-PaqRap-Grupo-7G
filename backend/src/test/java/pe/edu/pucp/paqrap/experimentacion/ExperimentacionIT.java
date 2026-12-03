@@ -41,11 +41,14 @@ class ExperimentacionIT {
     void elCatalogoRelacionaLosTresJuegosDeDatos() {
         List<CatalogoDatos.ConjuntoDatos> conjuntos = servicioExperimentacion.listarConjuntos();
 
-        assertEquals(36, conjuntos.size(), "hay 36 meses de ventas en la carpeta de datos");
+        assertEquals(60, conjuntos.size(), "hay 60 meses de ventas en la carpeta de datos (2026-2030)");
         conjuntos.forEach(conjunto -> {
             assertTrue(conjunto.archivoVentas().matches("ventas\\.\\d{6}\\.txt"));
-            assertTrue(conjunto.archivoBloqueos() != null && conjunto.archivoBloqueos().matches("bloqueo\\.\\d{4}\\.txt"),
-                    "cada mes de ventas tiene su archivo de bloqueos: " + conjunto.archivoVentas());
+            // Los bloqueos del cliente cubren 2026-2028; los meses de 2029-2030 se planifican sin calles cerradas.
+            if (conjunto.anio() <= 2028) {
+                assertTrue(conjunto.archivoBloqueos() != null && conjunto.archivoBloqueos().matches("bloqueo\\.\\d{4}\\.txt"),
+                        "cada mes de 2026-2028 tiene su archivo de bloqueos: " + conjunto.archivoVentas());
+            }
             assertTrue(conjunto.archivoMantenimiento() != null,
                     "el plan de mantenimiento aplica a todos los meses");
         });
@@ -85,7 +88,7 @@ class ExperimentacionIT {
     }
 
     @Test
-    @DisplayName("Una averia dentro del turno deja a la unidad sin carga y la reasigna a las operativas")
+    @DisplayName("Una averia dentro del turno detiene a la unidad y replanifica sus pedidos con las operativas")
     void laAveriaReasignaLaCargaCritica() {
         String archivo = "ventas.202602.txt";
         int dia = 3;
@@ -102,12 +105,22 @@ class ExperimentacionIT {
 
         for (int i = 0; i < conAverias.ejecuciones().size(); i++) {
             ExperimentacionResponse.EjecucionDto ejecucion = conAverias.ejecuciones().get(i);
-            assertFalse(unidadesConCarga(conAverias, i).contains("TA01"),
-                    ejecucion.algoritmo() + " no debe dejar carga en una unidad averiada");
-            assertEquals(ejecucion.metricas().pedidosDelTurno(), ejecucion.metricas().pedidosAtendidos(),
-                    ejecucion.algoritmo() + " debe reubicar toda la carga de la unidad averiada");
-            assertEquals(0, ejecucion.metricas().entregasFueraDePlazo(),
-                    ejecucion.algoritmo() + " debe respetar los plazos tras reasignar la carga");
+            assertFalse(ejecucion.eventosAveria().isEmpty(), "la averia debe quedar registrada");
+            ExperimentacionResponse.EventoAveriaDto evento = ejecucion.eventosAveria().get(0);
+            // La averia se aplica en su minuto: TA01 no entrega nada mientras esta averiada...
+            assertTrue(ejecucion.rutas().stream()
+                            .filter(ruta -> ruta.codigoUnidad().equals("TA01"))
+                            .flatMap(ruta -> ruta.paradas().stream())
+                            .noneMatch(parada -> parada.minutoLlegada() > minutoDelTurno
+                                    && parada.minutoLlegada() < evento.minutoDisponible()),
+                    ejecucion.algoritmo() + " no debe hacer entregas con la unidad averiada");
+            // ...y cada pedido que tenia se replanifica o queda reportado sin rescate.
+            List<String> rescatados = ejecucion.rutas().stream().filter(ExperimentacionResponse.RutaDto::rescate)
+                    .flatMap(ruta -> ruta.paradas().stream().map(ExperimentacionResponse.ParadaDto::codigoPedido))
+                    .toList();
+            assertTrue(evento.pedidosReasignados().stream()
+                            .allMatch(codigo -> rescatados.contains(codigo) || evento.pedidosSinRescate().contains(codigo)),
+                    ejecucion.algoritmo() + " debe replanificar la carga de la unidad averiada");
         }
     }
 

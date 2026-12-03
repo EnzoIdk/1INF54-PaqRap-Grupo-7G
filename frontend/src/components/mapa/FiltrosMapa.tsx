@@ -20,6 +20,8 @@ const FiltrosMapa = () => {
   const alternarTipo = useSimulacionStore((estado) => estado.alternarTipoVisible);
   const nivelesVisibles = useSimulacionStore((estado) => estado.nivelesVisibles);
   const alternarNivel = useSimulacionStore((estado) => estado.alternarNivelVisible);
+  const mostrarProgramadas = useSimulacionStore((estado) => estado.mostrarRutasProgramadas);
+  const alternarProgramadas = useSimulacionStore((estado) => estado.alternarRutasProgramadas);
 
   const ocultos = TIPOS.length - tiposVisibles.length + NIVELES_SEMAFORO.length - nivelesVisibles.length;
 
@@ -76,6 +78,14 @@ const FiltrosMapa = () => {
               />
             ))}
           </div>
+          <span className="rotulo">Rutas</span>
+          <label className="filtros-mapa__opcion">
+            <input type="checkbox" checked={mostrarProgramadas} onChange={alternarProgramadas} />
+            <span>
+              Mostrar también las rutas programadas
+              <small>Por defecto solo se ve la ruta de una unidad desde que sale del almacén.</small>
+            </span>
+          </label>
           <button type="button" className="filtros-mapa__restablecer" disabled={ocultos === 0} onClick={restablecer}>
             Mostrar todo
           </button>

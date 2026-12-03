@@ -22,6 +22,9 @@ frontend/.vite/
 .DS_Store
 Thumbs.db
 
+# Archivos del cliente subidos desde el visualizador al correr en local
+backend/datos-subidos/
+
 # Variables de entorno y credenciales
 .env
 .env.*

@@ -3,6 +3,7 @@ import SemaforoStock from "../components/paneles/SemaforoStock";
 import { useExperimentacion } from "../hooks/useExperimentacion";
 import { useAuth } from "../auth/AuthContext";
 import EditorParametros from "../components/configuracion/EditorParametros";
+import ArchivosCliente from "../components/configuracion/ArchivosCliente";
 import "./ConfiguracionPage.css";
 
 /** Descripcion de cada parametro, para que la pantalla explique y no solo liste. */
@@ -98,6 +99,8 @@ const ConfiguracionPage = () => {
             Solo un administrador puede modificar los parámetros de operación. Usted puede consultarlos aquí.
           </p>
         )}
+
+        <ArchivosCliente esAdmin={esAdmin} />
         <section className="tarjeta">
           <header className="tarjeta__encabezado">
             <div>

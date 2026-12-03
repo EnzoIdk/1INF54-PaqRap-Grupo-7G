@@ -39,6 +39,12 @@ export function estadoUnidad(
 }
 
 export function describirSituacion(unidad: PosicionUnidad, enMantenimiento: boolean): string {
+  if (unidad.detenidaPorAveria === "EN_EL_LUGAR") {
+    return "Detenida por avería donde falló · sus pedidos se replanificaron";
+  }
+  if (unidad.detenidaPorAveria === "TRASLADADA") {
+    return "Averiada · trasladada al almacén central";
+  }
   if (unidad.entregando) {
     return "Entregando al cliente";
   }

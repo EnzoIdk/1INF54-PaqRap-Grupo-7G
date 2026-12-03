@@ -136,6 +136,35 @@ export interface RutaDto {
   alimentacionEnVentana?: boolean;
   /** Indica que la ruta quedó interrumpida en vía por una avería en tiempo real. */
   truncadaPorAveria?: boolean;
+  /** Avería que interrumpió la ruta: la unidad queda detenida en el último nodo del recorrido. */
+  averia?: AveriaRutaDto | null;
+  /** Ruta creada al replanificar los pedidos de una unidad averiada. */
+  rescate?: boolean;
+}
+
+export interface AveriaRutaDto {
+  tipo: TipoAveria;
+  minuto: number;
+  minutoDisponible: number;
+  /** En T2 y T3 la unidad y su carga pasan al almacén central (Q&A del cliente). */
+  almacenTraslado?: string | null;
+  minutoTraslado?: number | null;
+}
+
+/** Qué pasó con una avería: dónde quedó la unidad y cómo se replanificaron sus pedidos. */
+export interface EventoAveriaDto {
+  codigoUnidad: string;
+  tipo: TipoAveria;
+  minuto: number;
+  posX: number;
+  posY: number;
+  enRuta: boolean;
+  minutoDisponible: number;
+  almacenTraslado?: string | null;
+  minutoTraslado?: number | null;
+  pedidosReasignados: string[];
+  unidadesRescate: string[];
+  pedidosSinRescate: string[];
 }
 
 export interface MetricasDto {
@@ -166,6 +195,8 @@ export interface EjecucionDto {
   minutoColapso?: number | null;
   fechaHoraColapso?: string | null;
   motivoColapso?: string | null;
+  /** Averías ocurridas y su replanificación (RF-05, RF-22). */
+  eventosAveria?: EventoAveriaDto[];
 }
 
 export interface ExperimentacionResponse {
