@@ -57,6 +57,8 @@ const CentroControlPage = () => {
 
   const [tabOperativa, setTabOperativa] = useState<string>("pedidos");
   const [panelesAbiertos, setPanelesAbiertos] = useState(false);
+  const mostrarIndicadoresGlobales = useSimulacionStore((estado) => estado.mostrarIndicadoresGlobales);
+  const mostrarNotificacionesEntregas = useSimulacionStore((estado) => estado.mostrarNotificacionesEntregas);
   const [reporteManual, setReporteManual] = useState<SolicitudReporte | null>(null);
   const [reporteDescartado, setReporteDescartado] = useState<string | null>(null);
   const raizRef = useRef<HTMLDivElement>(null);
@@ -428,8 +430,12 @@ const CentroControlPage = () => {
                     <FiltrosMapa />
                     <LeyendaDesplegable almacenCentral={almacenCentral} />
                   </div>
-                  <IndicadoresGlobales unidades={unidades} almacenes={almacenesConStockDinamico} umbrales={umbrales} />
-                  <NotificacionesEntregas pedidos={pedidos} claveEjecucion={claveEjecucion} />
+                  {mostrarIndicadoresGlobales && (
+                    <IndicadoresGlobales unidades={unidades} almacenes={almacenesConStockDinamico} umbrales={umbrales} />
+                  )}
+                  {mostrarNotificacionesEntregas && (
+                    <NotificacionesEntregas pedidos={pedidos} claveEjecucion={claveEjecucion} />
+                  )}
                 </div>
               </MapaCiudad>
             </div>

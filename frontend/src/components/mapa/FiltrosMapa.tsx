@@ -22,8 +22,18 @@ const FiltrosMapa = () => {
   const alternarNivel = useSimulacionStore((estado) => estado.alternarNivelVisible);
   const mostrarProgramadas = useSimulacionStore((estado) => estado.mostrarRutasProgramadas);
   const alternarProgramadas = useSimulacionStore((estado) => estado.alternarRutasProgramadas);
+  const mostrarIndicadores = useSimulacionStore((estado) => estado.mostrarIndicadoresGlobales);
+  const alternarIndicadores = useSimulacionStore((estado) => estado.alternarIndicadoresGlobales);
+  const mostrarEntregas = useSimulacionStore((estado) => estado.mostrarNotificacionesEntregas);
+  const alternarEntregas = useSimulacionStore((estado) => estado.alternarNotificacionesEntregas);
 
-  const ocultos = TIPOS.length - tiposVisibles.length + NIVELES_SEMAFORO.length - nivelesVisibles.length;
+  const ocultos =
+    TIPOS.length -
+    tiposVisibles.length +
+    NIVELES_SEMAFORO.length -
+    nivelesVisibles.length +
+    (mostrarIndicadores ? 0 : 1) +
+    (mostrarEntregas ? 0 : 1);
 
   useEffect(() => {
     if (!abierto) {
@@ -37,6 +47,8 @@ const FiltrosMapa = () => {
   const restablecer = () => {
     TIPOS.filter((tipo) => !tiposVisibles.includes(tipo)).forEach(alternarTipo);
     NIVELES_SEMAFORO.filter((nivel) => !nivelesVisibles.includes(nivel)).forEach(alternarNivel);
+    if (!mostrarIndicadores) alternarIndicadores();
+    if (!mostrarEntregas) alternarEntregas();
   };
 
   return (
@@ -84,6 +96,21 @@ const FiltrosMapa = () => {
             <span>
               Mostrar también las rutas programadas
               <small>Por defecto solo se ve la ruta de una unidad desde que sale del almacén.</small>
+            </span>
+          </label>
+          <span className="rotulo">Avisos en el mapa</span>
+          <label className="filtros-mapa__opcion">
+            <input type="checkbox" checked={mostrarIndicadores} onChange={alternarIndicadores} />
+            <span>
+              Mostrar indicadores globales
+              <small>Ocupación de la flota y stock de almacenes.</small>
+            </span>
+          </label>
+          <label className="filtros-mapa__opcion">
+            <input type="checkbox" checked={mostrarEntregas} onChange={alternarEntregas} />
+            <span>
+              Mostrar notificaciones de entregas
+              <small>Avisos emergentes cuando se entrega un pedido.</small>
             </span>
           </label>
           <button type="button" className="filtros-mapa__restablecer" disabled={ocultos === 0} onClick={restablecer}>
