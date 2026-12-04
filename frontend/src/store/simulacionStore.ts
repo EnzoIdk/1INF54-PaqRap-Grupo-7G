@@ -93,6 +93,10 @@ interface SimulacionState {
   almacenEnfocado: string | null;
   /** Dibuja tambien las rutas que aun no salen (por defecto solo las que estan en curso). */
   mostrarRutasProgramadas: boolean;
+  /** Muestra los indicadores globales (ocupación de flota y stock) sobre el mapa. */
+  mostrarIndicadoresGlobales: boolean;
+  /** Muestra los avisos emergentes cuando se entrega un pedido sobre el mapa. */
+  mostrarNotificacionesEntregas: boolean;
   /** Vista del mapa a tamaño completo: oculta cabecera, barras y paneles. */
   mapaCompleto: boolean;
 
@@ -156,6 +160,8 @@ interface SimulacionState {
   alternarTipoVisible: (tipo: TipoUnidad) => void;
   alternarNivelVisible: (nivel: NivelSemaforo) => void;
   alternarRutasProgramadas: () => void;
+  alternarIndicadoresGlobales: () => void;
+  alternarNotificacionesEntregas: () => void;
   setMapaCompleto: (mapaCompleto: boolean) => void;
   setAlmacenEnfocado: (codigoAlmacen: string | null) => void;
   setConjuntos: (conjuntos: ConjuntoDatos[]) => void;
@@ -202,6 +208,8 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
   nivelesVisibles: [...NIVELES_SEMAFORO],
   almacenEnfocado: null,
   mostrarRutasProgramadas: false,
+  mostrarIndicadoresGlobales: true,
+  mostrarNotificacionesEntregas: true,
   mapaCompleto: false,
   conjuntos: [],
   catalogoCargado: false,
@@ -390,6 +398,10 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
     })),
   setAlmacenEnfocado: (almacenEnfocado) => set({ almacenEnfocado }),
   alternarRutasProgramadas: () => set((estado) => ({ mostrarRutasProgramadas: !estado.mostrarRutasProgramadas })),
+  alternarIndicadoresGlobales: () =>
+    set((estado) => ({ mostrarIndicadoresGlobales: !estado.mostrarIndicadoresGlobales })),
+  alternarNotificacionesEntregas: () =>
+    set((estado) => ({ mostrarNotificacionesEntregas: !estado.mostrarNotificacionesEntregas })),
   setMapaCompleto: (mapaCompleto) => set({ mapaCompleto }),
   alternarTipoVisible: (tipo) =>
     set((estado) => ({

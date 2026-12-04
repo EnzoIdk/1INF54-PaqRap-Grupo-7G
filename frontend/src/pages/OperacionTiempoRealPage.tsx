@@ -394,6 +394,8 @@ const OperacionTiempoRealPage = () => {
   };
 
   // Vista de mapa completo: sin cabecera, barras, paneles ni menú lateral.
+  const mostrarIndicadoresGlobales = useSimulacionStore((estado) => estado.mostrarIndicadoresGlobales);
+  const mostrarNotificacionesEntregas = useSimulacionStore((estado) => estado.mostrarNotificacionesEntregas);
   const { activo: mapaCompleto, alternar: alternarMapaCompleto } = useMapaCompleto();
 
   const claveEjecucion = escenario
@@ -850,12 +852,16 @@ const OperacionTiempoRealPage = () => {
                     <FiltrosMapa />
                     <LeyendaDesplegable almacenCentral={almacenCentral} />
                   </div>
-                  <IndicadoresGlobales
-                    unidades={unidades}
-                    almacenes={almacenesConStockDinamico}
-                    umbrales={umbrales}
-                  />
-                  <NotificacionesEntregas pedidos={pedidos} claveEjecucion={claveEjecucion} />
+                  {mostrarIndicadoresGlobales && (
+                    <IndicadoresGlobales
+                      unidades={unidades}
+                      almacenes={almacenesConStockDinamico}
+                      umbrales={umbrales}
+                    />
+                  )}
+                  {mostrarNotificacionesEntregas && (
+                    <NotificacionesEntregas pedidos={pedidos} claveEjecucion={claveEjecucion} />
+                  )}
                 </div>
               </MapaCiudad>
             </div>
