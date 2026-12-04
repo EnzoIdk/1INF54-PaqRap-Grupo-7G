@@ -1,0 +1,2 @@
+# Bloqueo de la prueba: pegarlo en Registro de pedidos > Registrar bloqueo
+01d01h10m-31d23h40m:23,17,28,17

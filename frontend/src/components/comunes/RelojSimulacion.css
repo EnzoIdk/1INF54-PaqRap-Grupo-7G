@@ -55,3 +55,13 @@
   font-weight: 500;
   color: var(--color-texto-secundario);
 }
+
+/* Demostración acelerada: aviso discreto junto a la hora de la operación. */
+.reloj__aceleracion {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--color-gris-suave);
+  color: var(--color-texto-secundario);
+  letter-spacing: 0;
+}

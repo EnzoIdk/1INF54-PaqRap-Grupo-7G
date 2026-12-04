@@ -118,6 +118,21 @@ public class OperacionController {
         return operacion.reiniciar();
     }
 
+    /**
+     * Demostracion grabada: la operacion se limpia y su reloj avanza
+     * {@code aceleracion} veces mas rapido hasta que se termina. Solo un administrador.
+     */
+    @PostMapping("/api/admin/operacion/demostracion")
+    public OperacionResponse iniciarDemostracion(@RequestParam(defaultValue = "60") int aceleracion) {
+        return operacion.iniciarDemostracion(aceleracion);
+    }
+
+    /** Termina la demostracion: vuelve la hora real y la operacion queda limpia. */
+    @DeleteMapping("/api/admin/operacion/demostracion")
+    public OperacionResponse terminarDemostracion() {
+        return operacion.terminarDemostracion();
+    }
+
     private static String nombre(Principal usuario) {
         return usuario != null ? usuario.getName() : "anonimo";
     }

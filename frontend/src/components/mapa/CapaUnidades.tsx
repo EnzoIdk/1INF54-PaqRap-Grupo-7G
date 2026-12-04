@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import { Coffee } from "lucide-react";
 import type { PosicionUnidad } from "../../hooks/usePosicionesFlota";
 import { COLOR_TIPO_UNIDAD, ETIQUETA_TIPO_UNIDAD } from "../../utils/constants";
 import type { EscalaMapa } from "../../utils/coordenadas";
@@ -33,6 +34,7 @@ interface CapaUnidadesProps {
  * - Una avería cambia el anillo al color de su tipo y muestra el número del
  *   tipo, solo mientras dura (D10-D13).
  * - En el almacén o con la ruta terminada, el icono se atenúa.
+ * - Durante el refrigerio del conductor, una taza pequeña junto al anillo.
  * - Si varias unidades coinciden en un punto, una insignia «+N» lo indica y
  *   al pasar el cursor se listan todas.
  */
@@ -153,6 +155,13 @@ const CapaUnidades = ({
                 <text x={cx} y={cy - radio - 12.2}>
                   ⚠ {averia.tipo.replace("TIPO_", "T")} · {restante(averia.minutoFin - minutoActual)}
                 </text>
+              </g>
+            )}
+
+            {unidad.enRefrigerio && !averia && (
+              <g className="mapa__refrigerio" pointerEvents="none">
+                <circle cx={cx + radio - 1} cy={cy - radio + 1} r={6.5} />
+                <Coffee x={cx + radio - 5.5} y={cy - radio - 3.5} width={9} height={9} strokeWidth={2.4} aria-hidden />
               </g>
             )}
 

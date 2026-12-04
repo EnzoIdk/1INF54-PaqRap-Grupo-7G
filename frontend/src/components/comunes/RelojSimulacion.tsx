@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, Clock } from "lucide-react";
 import { formatearTiempoReal } from "../../utils/formatters";
-import { ahoraEnLima, formatearFechaHoraLima } from "../../utils/tiempoReal";
+import { aceleracionOperacion, ahoraEnLima, formatearFechaHoraLima } from "../../utils/tiempoReal";
 import "./RelojSimulacion.css";
 
 interface RelojSimulacionProps {
@@ -52,11 +52,16 @@ const RelojSimulacion = ({
   soloHoraReal = false,
 }: RelojSimulacionProps) => {
   const [ahora, setAhora] = useState(() => ahoraEnLima());
+  const [aceleracion, setAceleracion] = useState(() => aceleracionOperacion());
 
   useEffect(() => {
-    const intervalo = window.setInterval(() => setAhora(ahoraEnLima()), 1000);
+    // En una demostración acelerada la hora avanza varios segundos por segundo: se refresca más seguido.
+    const intervalo = window.setInterval(() => {
+      setAhora(ahoraEnLima());
+      setAceleracion(aceleracionOperacion());
+    }, aceleracion > 1 ? 250 : 1000);
     return () => window.clearInterval(intervalo);
-  }, []);
+  }, [aceleracion]);
 
   const simulado = anio && mes ? fechaSimuladaConSegundos(anio, mes, minutoSimulacionActual) : "—";
 
@@ -77,7 +82,14 @@ const RelojSimulacion = ({
       <div className="reloj__bloque reloj__bloque--real">
         <Clock size={16} aria-hidden className="reloj__icono" />
         <span>
-          <span className="reloj__rotulo">Ahora (Lima)</span>
+          <span className="reloj__rotulo">
+            Ahora (Lima)
+            {aceleracion > 1 && (
+              <span className="reloj__aceleracion" title="Demostración: el reloj de la operación corre acelerado">
+                × {aceleracion}
+              </span>
+            )}
+          </span>
           <span className="reloj__valor cifra">
             {formatearFechaHoraLima(ahora)}:{dos(ahora.segundo)}
           </span>

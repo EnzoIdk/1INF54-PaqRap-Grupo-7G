@@ -135,7 +135,7 @@ interface SimulacionState {
   // --- Acciones ---
   setModoSimulacion: (modo: ModoSimulacion) => void;
   activarTiempoReal: (minutoActual: number) => void;
-  sincronizarTiempoReal: (minutoActual: number) => void;
+  sincronizarTiempoReal: (minutoActual: number, segundosTranscurridos?: number) => void;
   setAlgoritmoDiaADia: (algoritmo: AlgoritmoSolicitado) => void;
   setAlgoritmoVisibleDiaADia: (algoritmo: string) => void;
   agregarAveriaDiaADia: (averia: AveriaSolicitada) => void;
@@ -241,7 +241,7 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
       minutosPorSegundo: MINUTOS_POR_SEGUNDO_TIEMPO_REAL,
       segundosReales: 0,
     }),
-  sincronizarTiempoReal: (minutoActual) => {
+  sincronizarTiempoReal: (minutoActual, segundosTranscurridos = 1) => {
     const estado = get();
     if (!estado.tiempoReal) {
       return;
@@ -251,16 +251,16 @@ export const useSimulacionStore = create<SimulacionState>((set, get) => ({
     if (!escenarioRef) {
       set({
         minutoActual,
-        segundosReales: estado.segundosReales + 1,
-        segundosRealesDiaADia: estado.segundosRealesDiaADia + 1,
+        segundosReales: estado.segundosReales + segundosTranscurridos,
+        segundosRealesDiaADia: estado.segundosRealesDiaADia + segundosTranscurridos,
       });
       return;
     }
     const limite = calcularMinutoFinal({ escenario: escenarioRef, ejecuciones: ejecucionesRef });
     set({
       minutoActual: Math.min(Math.max(minutoActual, escenarioRef.minutoInicio), limite),
-      segundosReales: estado.segundosReales + 1,
-      segundosRealesDiaADia: estado.segundosRealesDiaADia + 1,
+      segundosReales: estado.segundosReales + segundosTranscurridos,
+      segundosRealesDiaADia: estado.segundosRealesDiaADia + segundosTranscurridos,
     });
   },
   setAlgoritmoDiaADia: (algoritmoDiaADia) => set({ algoritmoDiaADia }),

@@ -843,8 +843,17 @@ const OperacionTiempoRealPage = () => {
                 modoAgregarBloqueo={panelIncidencia === "bloqueo"}
                 nodosBorradorBloqueo={nodosBorradorBloqueo}
                 onAgregarNodoBloqueo={agregarNodoAlBorrador}
+                ocultarAvisoVacio
               >
                 {mapaCompleto && <BarraMapaCompleto onSalir={alternarMapaCompleto} minutoActual={minutoActual} />}
+                {escenario && rutasEnMapa.length === 0 && panelIncidencia !== "bloqueo" && (
+                  // Sin pedidos el mapa sigue a la vista (almacenes, flota, bloqueos): solo se avisa cómo empezar.
+                  <div className="operacion-tr__aviso-vacio" role="status">
+                    {escenario.pedidosDelMes === 0
+                      ? "Sin pedidos en la operación. Regístrelos en «Registro de pedidos»: el plan aparece aquí en segundos."
+                      : "No hay unidades en ruta en este momento."}
+                  </div>
+                )}
                 <div className="mapa__lateral">
                   <div className="mapa__herramientas">
                     <FiltrosMapa />

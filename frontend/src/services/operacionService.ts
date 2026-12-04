@@ -12,7 +12,7 @@ import { sincronizarConServidor } from "../utils/tiempoReal";
 
 function sincronizar<T extends OperacionResponse | null>(respuesta: T): T {
   if (respuesta) {
-    sincronizarConServidor(respuesta.ahoraEpochMs, respuesta.inicioMesEpochMs);
+    sincronizarConServidor(respuesta.ahoraEpochMs, respuesta.inicioMesEpochMs, respuesta.aceleracion ?? 1);
   }
   return respuesta;
 }
@@ -62,6 +62,20 @@ export const operacionService = {
 
   async reiniciar(): Promise<OperacionResponse> {
     const respuesta = await axios.delete<OperacionResponse>(`${API_BASE_URL}/admin/operacion`);
+    return sincronizar(respuesta.data);
+  },
+
+  /** Demostración grabada: limpia la operación y acelera su reloj (solo administrador). */
+  async iniciarDemostracion(aceleracion: number): Promise<OperacionResponse> {
+    const respuesta = await axios.post<OperacionResponse>(`${API_BASE_URL}/admin/operacion/demostracion`, null, {
+      params: { aceleracion },
+    });
+    return sincronizar(respuesta.data);
+  },
+
+  /** Termina la demostración: vuelve la hora real y la operación queda limpia. */
+  async terminarDemostracion(): Promise<OperacionResponse> {
+    const respuesta = await axios.delete<OperacionResponse>(`${API_BASE_URL}/admin/operacion/demostracion`);
     return sincronizar(respuesta.data);
   },
 };

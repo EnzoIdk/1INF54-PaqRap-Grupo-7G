@@ -350,3 +350,14 @@
   text-anchor: middle;
   pointer-events: none;
 }
+
+/* Refrigerio del conductor: insignia discreta (no compite con el semáforo). */
+.mapa__refrigerio circle {
+  fill: var(--color-superficie);
+  stroke: var(--color-texto-secundario);
+  stroke-width: 1.2px;
+}
+
+.mapa__refrigerio svg {
+  color: var(--color-texto-secundario);
+}

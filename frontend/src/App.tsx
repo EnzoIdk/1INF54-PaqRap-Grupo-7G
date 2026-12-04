@@ -11,6 +11,7 @@ import LoginPage from "./pages/LoginPage";
 import ConfigurarAdminPage from "./pages/ConfigurarAdminPage";
 import UsuariosPage from "./pages/UsuariosPage";
 import RegistroPedidosPage from "./pages/RegistroPedidosPage";
+import ModoGrabacion from "./grabacion/ModoGrabacion";
 import { useOperacionDiaADia } from "./hooks/useOperacionDiaADia";
 import { useSimulacionStore } from "./store/simulacionStore";
 import "./App.css";
@@ -79,6 +80,7 @@ const AplicacionAutenticada = ({ esAdmin }: { esAdmin: boolean }) => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      {esAdmin && <ModoGrabacion />}
     </div>
   );
 };

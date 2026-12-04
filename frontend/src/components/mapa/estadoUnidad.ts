@@ -45,6 +45,9 @@ export function describirSituacion(unidad: PosicionUnidad, enMantenimiento: bool
   if (unidad.detenidaPorAveria === "TRASLADADA") {
     return "Averiada · trasladada al almacén central";
   }
+  if (unidad.enRefrigerio) {
+    return "En refrigerio del conductor (1 h)";
+  }
   if (unidad.entregando) {
     return "Entregando al cliente";
   }

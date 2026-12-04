@@ -16,6 +16,8 @@ import java.util.List;
  * @param corrida plan vigente (escenario y una ejecucion)
  * @param cambiosDestino unidades que cambiaron de destino por un pedido mas prioritario
  * @param pedidos pedidos registrados en linea y su estado
+ * @param aceleracion veces que el reloj de la operacion corre mas rapido que el real: 1 en la
+ *                    operacion normal; mayor solo durante una demostracion grabada
  */
 public record OperacionResponse(
         long version,
@@ -26,18 +28,19 @@ public record OperacionResponse(
         int minutoUltimaReplanificacion,
         ExperimentacionResponse corrida,
         List<CambioDestinoDto> cambiosDestino,
-        List<PedidoOperacionDto> pedidos) {
+        List<PedidoOperacionDto> pedidos,
+        double aceleracion) {
 
-    /** Copia con la hora del servidor actualizada al momento de responder. */
-    public OperacionResponse conHora(long ahora) {
+    /** Copia con la hora del servidor (y su aceleracion) al momento de responder. */
+    public OperacionResponse conHora(long ahora, double aceleracionVigente) {
         return new OperacionResponse(version, ahora, inicioMesEpochMs, algoritmo, replanificando,
-                minutoUltimaReplanificacion, corrida, cambiosDestino, pedidos);
+                minutoUltimaReplanificacion, corrida, cambiosDestino, pedidos, aceleracionVigente);
     }
 
     /** Solo los pedidos, para la pantalla de registro. */
     public OperacionResponse soloPedidos() {
         return new OperacionResponse(version, ahoraEpochMs, inicioMesEpochMs, algoritmo, replanificando,
-                minutoUltimaReplanificacion, null, cambiosDestino, pedidos);
+                minutoUltimaReplanificacion, null, cambiosDestino, pedidos, aceleracion);
     }
 
     /**

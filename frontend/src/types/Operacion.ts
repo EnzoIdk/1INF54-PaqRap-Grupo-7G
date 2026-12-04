@@ -44,6 +44,8 @@ export interface OperacionResponse {
   corrida: ExperimentacionResponse | null;
   cambiosDestino: CambioDestinoDto[];
   pedidos: PedidoOperacionDto[];
+  /** Veces que el reloj corre más rápido que el real: 1 salvo en una demostración grabada. */
+  aceleracion?: number;
 }
 
 export interface RegistrarPedidoEnLinea {

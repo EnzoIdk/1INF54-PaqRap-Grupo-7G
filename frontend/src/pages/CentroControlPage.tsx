@@ -357,7 +357,9 @@ const CentroControlPage = () => {
                     type="button"
                     className="centro-control__boton-vista"
                     title="Reporte de la planificación en curso"
-                    onClick={() => setReporteManual({ motivo: "CONSULTA", minutoCorte: minutoActual })}
+                    onClick={() =>
+                      setReporteManual({ motivo: esColapsoAlcanzado ? "COLAPSO" : "CONSULTA", minutoCorte: minutoActual })
+                    }
                   >
                     <FileText size={15} aria-hidden />
                     Reporte

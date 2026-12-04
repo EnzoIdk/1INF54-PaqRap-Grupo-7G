@@ -1,4 +1,4 @@
-import { Warehouse } from "lucide-react";
+import { Coffee, Warehouse } from "lucide-react";
 import type { TipoUnidad } from "../../types/Experimentacion";
 import {
   COLOR_ESTADO_PEDIDO,
@@ -165,6 +165,13 @@ const LeyendaMapa = ({ almacenCentral }: LeyendaMapaProps) => (
             </defs>
           </svg>
           En mantenimiento
+        </li>
+        <li>
+          <svg width={16} height={16} aria-hidden>
+            <circle cx={8} cy={8} r={6.5} fill="var(--color-superficie)" stroke="var(--color-texto-secundario)" strokeWidth={1.2} />
+            <Coffee x={3.5} y={3.5} width={9} height={9} strokeWidth={2.4} color="var(--color-texto-secundario)" />
+          </svg>
+          Conductor en refrigerio (1 h)
         </li>
       </ul>
     </div>

@@ -325,3 +325,22 @@
 .operacion-tr__item-incidencia button:hover {
   color: var(--color-semaforo-rojo);
 }
+
+/* Aviso discreto cuando la operación no tiene rutas: el mapa sigue visible. */
+.operacion-tr__aviso-vacio {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100% - 32px));
+  padding: 8px 14px;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background-color: var(--color-fondo);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  color: var(--color-texto-secundario);
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}

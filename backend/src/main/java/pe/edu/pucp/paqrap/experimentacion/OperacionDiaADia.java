@@ -35,6 +35,7 @@ import pe.edu.pucp.paqrap.repository.PedidoRepository;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -58,6 +59,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -99,6 +101,9 @@ public class OperacionDiaADia {
 
     private static final long MILIS_ESPERA_REGISTRO = 1_500;
     private static final long SEGUNDOS_ENTRE_REVISIONES = 20;
+    /** En una demostracion acelerada el reloj corre mas rapido: se revisa mas seguido para no saltarse entregas. */
+    private static final long SEGUNDOS_ENTRE_REVISIONES_DEMOSTRACION = 2;
+    public static final int ACELERACION_MAXIMA_DEMOSTRACION = 240;
     private static final long SEGUNDOS_ESPERA_MAXIMA = 90;
     private static final int MINUTOS_MAXIMOS_SIN_REPLANIFICAR = 10;
     /** Un pedido desvia una unidad solo si vence al menos una hora antes que la carga que esta lleva. */
@@ -173,6 +178,9 @@ public class OperacionDiaADia {
     private volatile boolean replanificando;
     /** Reloj de la operacion: el del servidor; las pruebas lo reemplazan para simular el paso del tiempo. */
     private volatile Clock reloj = Clock.system(ZONA_OPERACION);
+    /** Veces que el reloj corre mas rapido que el real: 1 salvo durante una demostracion grabada. */
+    private volatile double aceleracion = 1.0;
+    private ScheduledFuture<?> revisionDemostracion;
 
     public OperacionDiaADia(PedidoRepository pedidoRepository,
                             CargadorEscenario cargadorEscenario,
@@ -217,13 +225,13 @@ public class OperacionDiaADia {
         if (versionConocida != null && versionConocida == actual.version()) {
             return null;
         }
-        return actual.conHora(reloj.millis());
+        return actual.conHora(reloj.millis(), aceleracion);
     }
 
     /** Solo los pedidos registrados, para la pantalla de registro. */
     public OperacionResponse pedidos() {
         asegurarIniciada();
-        return instantanea.soloPedidos().conHora(reloj.millis());
+        return instantanea.soloPedidos().conHora(reloj.millis(), aceleracion);
     }
 
     /** Registra un pedido con la hora actual del servidor. */
@@ -346,6 +354,46 @@ public class OperacionDiaADia {
             publicar();
         }));
         return estado(null);
+    }
+
+    /**
+     * Demostracion grabada (videos del curso): deja la operacion limpia y hace
+     * que su reloj arranque en la hora actual pero avance {@code factor} veces
+     * mas rapido, para mostrar en pocos minutos lo que en la realidad toma
+     * horas. Todo lo demas (registro, replanificacion, desvio por prioridad)
+     * funciona igual. Afecta a todos los usuarios hasta que se termina.
+     */
+    public OperacionResponse iniciarDemostracion(int factor) {
+        if (factor < 2 || factor > ACELERACION_MAXIMA_DEMOSTRACION) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La aceleración debe estar entre 2 y " + ACELERACION_MAXIMA_DEMOSTRACION);
+        }
+        asegurarIniciada();
+        esperar(hilo.submit(() -> {
+            reloj = new RelojAcelerado(Instant.now(), factor, ZONA_OPERACION);
+            aceleracion = factor;
+            if (revisionDemostracion == null) {
+                revisionDemostracion = hilo.scheduleWithFixedDelay(() -> ejecutarSeguro(this::revisar),
+                        SEGUNDOS_ENTRE_REVISIONES_DEMOSTRACION, SEGUNDOS_ENTRE_REVISIONES_DEMOSTRACION, TimeUnit.SECONDS);
+            }
+            log.info("Operacion dia a dia: demostracion acelerada x{}", factor);
+        }));
+        return reiniciar();
+    }
+
+    /** Termina la demostracion: vuelve la hora real y deja la operacion limpia. */
+    public OperacionResponse terminarDemostracion() {
+        asegurarIniciada();
+        esperar(hilo.submit(() -> {
+            if (revisionDemostracion != null) {
+                revisionDemostracion.cancel(false);
+                revisionDemostracion = null;
+            }
+            reloj = Clock.system(ZONA_OPERACION);
+            aceleracion = 1.0;
+            log.info("Operacion dia a dia: fin de la demostracion, vuelve la hora real");
+        }));
+        return reiniciar();
     }
 
     // ============================================================ REGISTRO
@@ -1197,6 +1245,45 @@ public class OperacionDiaADia {
         return LocalDateTime.now(reloj);
     }
 
+    /** Reloj que arranca en un instante y avanza {@code factor} veces mas rapido que el real. */
+    static final class RelojAcelerado extends Clock {
+        private final long inicioMs;
+        private final long inicioRealMs;
+        private final double factor;
+        private final ZoneId zona;
+
+        RelojAcelerado(Instant inicio, double factor, ZoneId zona) {
+            this(inicio.toEpochMilli(), System.currentTimeMillis(), factor, zona);
+        }
+
+        private RelojAcelerado(long inicioMs, long inicioRealMs, double factor, ZoneId zona) {
+            this.inicioMs = inicioMs;
+            this.inicioRealMs = inicioRealMs;
+            this.factor = factor;
+            this.zona = zona;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zona;
+        }
+
+        @Override
+        public Clock withZone(ZoneId otraZona) {
+            return new RelojAcelerado(inicioMs, inicioRealMs, factor, otraZona);
+        }
+
+        @Override
+        public long millis() {
+            return inicioMs + Math.round((System.currentTimeMillis() - inicioRealMs) * factor);
+        }
+
+        @Override
+        public Instant instant() {
+            return Instant.ofEpochMilli(millis());
+        }
+    }
+
     /** Solo para pruebas: fija el reloj de la operacion. */
     void usarReloj(Clock nuevoReloj) {
         this.reloj = nuevoReloj.withZone(ZONA_OPERACION);
@@ -1320,7 +1407,8 @@ public class OperacionDiaADia {
                 minutoUltimaReplanificacion,
                 new ExperimentacionResponse(escenario, List.of(ejecucion)),
                 List.copyOf(cambios),
-                pedidosDto);
+                pedidosDto,
+                aceleracion);
     }
 
     private OperacionResponse.PedidoOperacionDto aPedidoOperacionDto(Pedido pedido, List<Pedido> partes,

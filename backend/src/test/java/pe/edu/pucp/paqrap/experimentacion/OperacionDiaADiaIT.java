@@ -149,6 +149,27 @@ class OperacionDiaADiaIT {
     }
 
     @Test
+    @DisplayName("La demostracion acelera el reloj de la operacion y al terminar vuelve la hora real, sin pedidos")
+    void demostracionAcelerada() throws InterruptedException {
+        assertThrows(ResponseStatusException.class, () -> operacion.iniciarDemostracion(1));
+        OperacionResponse inicio = operacion.iniciarDemostracion(60);
+        assertEquals(60.0, inicio.aceleracion());
+        assertTrue(inicio.pedidos().isEmpty());
+        long realAntes = System.currentTimeMillis();
+        Thread.sleep(500);
+        OperacionResponse despues = operacion.estado(null);
+        long avanceSimulado = despues.ahoraEpochMs() - inicio.ahoraEpochMs();
+        long avanceReal = System.currentTimeMillis() - realAntes;
+        assertTrue(avanceSimulado >= 20 * avanceReal, "el reloj debe correr unas 60 veces mas rapido: " + avanceSimulado);
+        operacion.registrar("c1", 10, 10, 5, 36, "demo");
+
+        OperacionResponse fin = operacion.terminarDemostracion();
+        assertEquals(1.0, fin.aceleracion());
+        assertTrue(fin.pedidos().isEmpty());
+        assertTrue(Math.abs(fin.ahoraEpochMs() - System.currentTimeMillis()) < 5_000);
+    }
+
+    @Test
     @DisplayName("Al cambiar la capacidad, las partes que aun no salen se dividen de nuevo y se replanifica")
     void cambioDeCapacidadRedivide() {
         ParametrosFlota inicial = parametrosOperacion.flota();

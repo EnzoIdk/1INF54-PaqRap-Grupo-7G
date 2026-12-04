@@ -1,0 +1,216 @@
+/* Modo grabación: panel oculto (Ctrl + Alt + G) y cursor que maneja la aplicación sola. */
+
+.grabacion {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 9000;
+  width: 360px;
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: var(--color-superficie);
+  box-shadow: 0 18px 48px rgb(15 23 42 / 22%);
+  color: var(--color-texto);
+  font-size: 12px;
+}
+
+.grabacion__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.grabacion__cabecera h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+
+.grabacion__cerrar {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-texto-secundario);
+  cursor: pointer;
+}
+
+.grabacion__cerrar:hover {
+  background: var(--color-gris-suave);
+}
+
+.grabacion__pasos {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  color: var(--color-texto-secundario);
+  line-height: 1.5;
+}
+
+.grabacion__videos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grabacion__videos li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.grabacion__video {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--color-azul-accion);
+  border-radius: 8px;
+  background: var(--color-azul-suave);
+  color: var(--color-texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grabacion__video:hover:not(:disabled) {
+  background: var(--color-azul-accion);
+  color: #ffffff;
+}
+
+.grabacion__video:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.grabacion__duracion {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.grabacion__archivo {
+  overflow-wrap: anywhere;
+  font-family: var(--fuente-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--color-texto-secundario);
+}
+
+.grabacion__detalle {
+  color: var(--color-texto-secundario);
+}
+
+.grabacion__opcion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-texto-secundario);
+}
+
+.grabacion__opcion select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-borde);
+  border-radius: 6px;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-size: 12px;
+}
+
+.grabacion__error,
+.grabacion__aviso {
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  line-height: 1.45;
+}
+
+.grabacion__error {
+  background: var(--color-rojo-suave);
+  color: var(--color-texto-error);
+}
+
+.grabacion__aviso {
+  background: var(--color-gris-suave);
+  color: var(--color-texto-secundario);
+}
+
+.grabacion__restaurar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grabacion__pie {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--color-texto-tenue);
+  font-size: 11px;
+}
+
+/* Mientras se graba, el puntero real se oculta: solo se ve el cursor del piloto. */
+body.grabando,
+body.grabando * {
+  cursor: none !important;
+}
+
+.grabacion-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  margin: -3px 0 0 -4px;
+  pointer-events: none;
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 30%));
+}
+
+.grabacion-cursor svg {
+  display: block;
+}
+
+.grabacion-cursor::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  margin: -10px 0 0 -9px;
+  border-radius: 50%;
+  border: 2px solid var(--color-azul-accion);
+  opacity: 0;
+}
+
+.grabacion-cursor--clic::after {
+  animation: grabacion-clic 420ms ease-out;
+}
+
+@keyframes grabacion-clic {
+  from {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}

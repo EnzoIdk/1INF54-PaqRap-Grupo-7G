@@ -166,10 +166,14 @@ public class ServicioArchivosDatos {
             }
             String anterior = localizador.existe(nombre) ? Files.readString(localizador.localizar(nombre)) : "";
             StringBuilder contenido = new StringBuilder(anterior);
-            if (!anterior.isEmpty() && !anterior.endsWith("\n")) {
-                contenido.append(System.lineSeparator());
+            // Si otro operador ya registro el mismo bloqueo, no se duplica en el archivo.
+            boolean yaRegistrado = anterior.lines().map(String::strip).anyMatch(limpia::equals);
+            if (!yaRegistrado) {
+                if (!anterior.isEmpty() && !anterior.endsWith("\n")) {
+                    contenido.append(System.lineSeparator());
+                }
+                contenido.append(limpia).append(System.lineSeparator());
             }
-            contenido.append(limpia).append(System.lineSeparator());
             return subir(TipoArchivo.BLOQUEOS, nombre,
                     new ByteArrayInputStream(contenido.toString().getBytes(StandardCharsets.UTF_8)));
         } catch (IOException e) {

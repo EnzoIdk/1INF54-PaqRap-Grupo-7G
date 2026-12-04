@@ -35,6 +35,8 @@ export interface PosicionUnidad {
   indiceNodoActual: number;
   /** Detenida por una avería: en el lugar donde falló o, en T2/T3, ya en el almacén central. */
   detenidaPorAveria?: "EN_EL_LUGAR" | "TRASLADADA";
+  /** El conductor está en su hora de refrigerio (RF-26). */
+  enRefrigerio?: boolean;
 }
 
 /** Situacion de un pedido en un instante de la simulacion. */
@@ -127,6 +129,26 @@ export function usePosicionesFlota(
           const ultimaRuta = rutas[rutas.length - 1];
           unidades.push(calcularPosicion(ultimaRuta, minutoActual));
         }
+      }
+    });
+
+    // Hora de refrigerio del conductor: la pausa puede caer dentro de la ruta o al terminarla.
+    const enRefrigerio = new Set(
+      ejecucion.rutas
+        .filter(
+          (ruta) =>
+            ruta.minutoInicioAlimentacion !== null &&
+            ruta.minutoInicioAlimentacion !== undefined &&
+            ruta.minutoFinAlimentacion !== null &&
+            ruta.minutoFinAlimentacion !== undefined &&
+            minutoActual >= ruta.minutoInicioAlimentacion &&
+            minutoActual < ruta.minutoFinAlimentacion,
+        )
+        .map((ruta) => ruta.codigoUnidad),
+    );
+    unidades.forEach((unidad) => {
+      if (enRefrigerio.has(unidad.codigoUnidad) && !unidad.detenidaPorAveria) {
+        unidad.enRefrigerio = true;
       }
     });
 

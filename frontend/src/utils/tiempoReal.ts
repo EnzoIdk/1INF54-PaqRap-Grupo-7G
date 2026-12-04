@@ -30,20 +30,45 @@ const FORMATO_LIMA = new Intl.DateTimeFormat("es-PE", {
  * La operación usa la hora del servidor, no la del navegador: cada respuesta
  * de la operación día a día trae la hora del servidor y el instante que
  * corresponde al minuto 0 de la operación (inicio del mes en Lima).
+ *
+ * Durante una demostración grabada el reloj del servidor corre más rápido
+ * (`aceleracion` > 1): entre una respuesta y otra la hora se extrapola con
+ * esa misma velocidad. En la operación normal la aceleración es 1 y la hora
+ * es la del navegador corregida por el desfase con el servidor.
  */
-let desfaseServidorMs = 0;
+let referenciaServidorMs: number | null = null;
+let referenciaLocalMs = 0;
+let aceleracion = 1;
 let inicioOperacionEpochMs: number | null = null;
 
-export function sincronizarConServidor(ahoraServidorEpochMs: number, inicioMesEpochMs?: number): void {
-  desfaseServidorMs = ahoraServidorEpochMs - Date.now();
+export function sincronizarConServidor(
+  ahoraServidorEpochMs: number,
+  inicioMesEpochMs?: number,
+  aceleracionServidor = 1,
+): void {
+  referenciaServidorMs = ahoraServidorEpochMs;
+  referenciaLocalMs = Date.now();
+  aceleracion = aceleracionServidor > 0 ? aceleracionServidor : 1;
   if (inicioMesEpochMs !== undefined) {
     inicioOperacionEpochMs = inicioMesEpochMs;
   }
 }
 
+/** Veces que la operación corre más rápido que el tiempo real (1 fuera de una demostración). */
+export function aceleracionOperacion(): number {
+  return aceleracion;
+}
+
+function ahoraServidorMs(): number {
+  if (referenciaServidorMs === null) {
+    return Date.now();
+  }
+  return referenciaServidorMs + (Date.now() - referenciaLocalMs) * aceleracion;
+}
+
 /** Hora actual del servidor (la del navegador corregida). */
 export function ahoraServidor(): Date {
-  return new Date(Date.now() + desfaseServidorMs);
+  return new Date(ahoraServidorMs());
 }
 
 /** Minuto de la operación día a día en este instante, con la hora del servidor. */
@@ -51,7 +76,7 @@ export function minutoOperacionActual(): number {
   if (inicioOperacionEpochMs === null) {
     return minutoDelMes(ahoraEnLima());
   }
-  return (Date.now() + desfaseServidorMs - inicioOperacionEpochMs) / 60_000;
+  return (ahoraServidorMs() - inicioOperacionEpochMs) / 60_000;
 }
 
 export function ahoraEnLima(fecha: Date = ahoraServidor()): InstanteOperacion {
